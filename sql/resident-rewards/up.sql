@@ -88,9 +88,38 @@ CREATE POLICY "Admins read reward awards"
 GRANT SELECT ON public.resident_reward_awards TO authenticated;
 
 -- ----------------------------------------------------------------------------
--- 2. Внутренняя: применить/обратить награду за тренировку и пересчитать неделю.
+-- 2. Внутренние: coin-операция и применение/обращение наград.
+--
+--    Модель идентификации coin-операций: в рабочей БД на coin_transactions
+--    действует uniq_coin_tx_source_rule (user_id, source_type, source_id,
+--    rule_id), поэтому КАЖДАЯ операция (начисление, обращение, восстановление)
+--    получает НОВЫЙ gen_random_uuid() в source_id — повторное использование
+--    одного источника при циклах 3/3→2/3→3/3 невозможно и запрещено индексом.
+--    Идемпотентность обеспечивается конечным автоматом статуса награды под
+--    блокировками, а связь операция↔награда хранится в history награды (tx_id).
 --    Вызывается только из founder_confirm_attendance (та же транзакция).
 -- ----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public._resident_week_coin_op(
+  p_user_id uuid,
+  p_amount integer,
+  p_reason text,
+  p_rule_id uuid,
+  p_actor uuid
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_tx_id uuid;
+BEGIN
+  INSERT INTO public.coin_transactions (user_id, amount, reason, source_type, source_id, rule_id, created_by)
+  VALUES (p_user_id, p_amount, p_reason, 'resident_week_full', gen_random_uuid(), p_rule_id, p_actor)
+  RETURNING id INTO v_tx_id;
+  RETURN v_tx_id;
+END;
+$$;
 CREATE OR REPLACE FUNCTION public._resident_apply_training_award(
   p_schedule_id uuid,
   p_user_id uuid,
@@ -110,9 +139,19 @@ DECLARE
   v_week_award public.resident_reward_awards%ROWTYPE;
   v_week_found boolean;
   v_rule_id uuid;
+  v_tx_id uuid;
   v_points_delta integer := 0;
   v_coins_delta integer := 0;
 BEGIN
+  -- Награды только действующим подтверждённым резидентам клуба: подтверждение
+  -- присутствия прочих участников фиксирует посещение, но не даёт наград.
+  IF NOT EXISTS (
+    SELECT 1 FROM public.profiles
+     WHERE user_id = p_user_id AND participant_status = 'club_resident' AND approved = true
+  ) THEN
+    RETURN jsonb_build_object('changed', false, 'points_delta', 0, 'coins_delta', 0, 'skipped', 'not_resident');
+  END IF;
+
   SELECT * INTO v_event FROM public.schedules WHERE id = p_schedule_id;
   IF NOT FOUND
      OR v_event.schedule_type <> 'club'
@@ -182,34 +221,32 @@ BEGIN
     IF NOT v_week_found THEN
       INSERT INTO public.resident_reward_awards
         (user_id, award_kind, week_start, points, coins, created_by, history)
-      VALUES
-        (p_user_id, 'week_full', v_week, 10, 70, p_actor,
-         jsonb_build_array(jsonb_build_object('at', now(), 'by', p_actor, 'action', 'awarded', 'points', 10, 'coins', 70)))
+      VALUES (p_user_id, 'week_full', v_week, 10, 70, p_actor, '[]'::jsonb)
       RETURNING id INTO v_week_award.id;
-      INSERT INTO public.coin_transactions (user_id, amount, reason, source_type, source_id, rule_id, created_by)
-      VALUES (p_user_id, 70, 'Полная тренировочная неделя (3/3)', 'resident_week_full', v_week_award.id, v_rule_id, p_actor);
+      v_tx_id := public._resident_week_coin_op(p_user_id, 70, 'Полная тренировочная неделя (3/3)', v_rule_id, p_actor);
+      UPDATE public.resident_reward_awards
+         SET history = jsonb_build_array(jsonb_build_object('at', now(), 'by', p_actor, 'action', 'awarded', 'points', 10, 'coins', 70, 'tx_id', v_tx_id))
+       WHERE id = v_week_award.id;
       v_points_delta := v_points_delta + 10;
       v_coins_delta := v_coins_delta + 70;
     ELSIF v_week_award.status = 'reversed' THEN
+      v_tx_id := public._resident_week_coin_op(p_user_id, 70, 'Полная тренировочная неделя (3/3), восстановление', v_rule_id, p_actor);
       UPDATE public.resident_reward_awards
          SET status = 'active', points = 10, coins = 70,
              updated_at = now(), reversed_at = NULL, reversed_by = NULL,
-             history = history || jsonb_build_array(jsonb_build_object('at', now(), 'by', p_actor, 'action', 'restored', 'points', 10, 'coins', 70))
+             history = history || jsonb_build_array(jsonb_build_object('at', now(), 'by', p_actor, 'action', 'restored', 'points', 10, 'coins', 70, 'tx_id', v_tx_id))
        WHERE id = v_week_award.id;
-      INSERT INTO public.coin_transactions (user_id, amount, reason, source_type, source_id, rule_id, created_by)
-      VALUES (p_user_id, 70, 'Полная тренировочная неделя (3/3), восстановление', 'resident_week_full', v_week_award.id, v_rule_id, p_actor);
       v_points_delta := v_points_delta + 10;
       v_coins_delta := v_coins_delta + 70;
     END IF;
   ELSE
-    IF FOUND AND v_week_award.status = 'active' THEN
+    IF v_week_found AND v_week_award.status = 'active' THEN
+      v_tx_id := public._resident_week_coin_op(p_user_id, -70, 'Отмена бонуса полной недели (3/3)', v_rule_id, p_actor);
       UPDATE public.resident_reward_awards
          SET status = 'reversed', points = 0, coins = 0,
              updated_at = now(), reversed_at = now(), reversed_by = p_actor,
-             history = history || jsonb_build_array(jsonb_build_object('at', now(), 'by', p_actor, 'action', 'reversed', 'points', -10, 'coins', -70))
+             history = history || jsonb_build_array(jsonb_build_object('at', now(), 'by', p_actor, 'action', 'reversed', 'points', -10, 'coins', -70, 'tx_id', v_tx_id))
        WHERE id = v_week_award.id;
-      INSERT INTO public.coin_transactions (user_id, amount, reason, source_type, source_id, rule_id, created_by)
-      VALUES (p_user_id, -70, 'Отмена бонуса полной недели (3/3)', 'resident_week_full_reversal', v_week_award.id, v_rule_id, p_actor);
       v_points_delta := v_points_delta - 10;
       v_coins_delta := v_coins_delta - 70;
     END IF;
@@ -224,6 +261,9 @@ BEGIN
   );
 END;
 $$;
+
+REVOKE ALL ON FUNCTION public._resident_week_coin_op(uuid, integer, text, uuid, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public._resident_week_coin_op(uuid, integer, text, uuid, uuid) TO service_role;
 
 REVOKE ALL ON FUNCTION public._resident_apply_training_award(uuid, uuid, boolean, uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public._resident_apply_training_award(uuid, uuid, boolean, uuid) TO service_role;
@@ -286,8 +326,9 @@ GRANT EXECUTE ON FUNCTION public.founder_confirm_attendance(uuid, jsonb) TO auth
 
 -- ----------------------------------------------------------------------------
 -- 4. founder_cancel_event_web — безопасная отмена (R1).
---    Событие с историей посещений/броней/наград деактивируется (is_active=false),
---    история и связи сохраняются; событие без истории удаляется как раньше.
+--    Событие с историей (любая запись участника/посещение/бронь/награда)
+--    деактивируется (is_active=false), история и связи сохраняются;
+--    удаляется только событие вообще без записей.
 --    Регулярная серия не пересоздаёт отменённый экземпляр: гарантирует
 --    club_recurring_occurrences (ON CONFLICT DO NOTHING, запись переживает
 --    деактивацию со статусом 'cancelled').
@@ -305,7 +346,6 @@ BEGIN
   SELECT EXISTS (
            SELECT 1 FROM public.schedule_participants sp
             WHERE sp.schedule_id = p_schedule_id
-              AND (sp.self_marked_at IS NOT NULL OR sp.attended_marked_at IS NOT NULL OR sp.attended = true OR sp.paid_booking_id IS NOT NULL)
          ) OR EXISTS (
            SELECT 1 FROM public.paid_bookings pb WHERE pb.schedule_id = p_schedule_id
          ) OR EXISTS (

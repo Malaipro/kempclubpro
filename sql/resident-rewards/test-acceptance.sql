@@ -22,23 +22,38 @@ END $$;
 SELECT id AS founder_id FROM auth.users WHERE email = 'admin.pr10@example.test' \gset
 SELECT id AS r1_id FROM auth.users WHERE email = 'resident.pr10@example.test' \gset
 
+DELETE FROM public.schedule_participants WHERE schedule_id IN (
+  '11111111-1111-4111-8111-111111111100','11111111-1111-4111-8111-111111111101',
+  '11111111-1111-4111-8111-111111111102','11111111-1111-4111-8111-111111111103',
+  '11111111-1111-4111-8111-111111111104','11111111-1111-4111-8111-111111111105',
+  '11111111-1111-4111-8111-111111111106');
+DELETE FROM public.paid_bookings WHERE schedule_id IN (
+  '11111111-1111-4111-8111-111111111100','11111111-1111-4111-8111-111111111101',
+  '11111111-1111-4111-8111-111111111102','11111111-1111-4111-8111-111111111103',
+  '11111111-1111-4111-8111-111111111104','11111111-1111-4111-8111-111111111105',
+  '11111111-1111-4111-8111-111111111106');
 DELETE FROM public.schedules WHERE id IN (
   '11111111-1111-4111-8111-111111111100','11111111-1111-4111-8111-111111111101',
   '11111111-1111-4111-8111-111111111102','11111111-1111-4111-8111-111111111103',
-  '11111111-1111-4111-8111-111111111104');
-DELETE FROM public.resident_reward_awards WHERE user_id IN (:'r1_id', '22222222-2222-4222-8222-222222222202', '33333333-3333-4333-8333-333333333303');
-DELETE FROM public.coin_transactions WHERE user_id IN (:'r1_id', '22222222-2222-4222-8222-222222222202', '33333333-3333-4333-8333-333333333303');
-DELETE FROM public.leaderboard WHERE user_id IN (:'r1_id', '22222222-2222-4222-8222-222222222202', '33333333-3333-4333-8333-333333333303');
-DELETE FROM public.profiles WHERE user_id IN ('22222222-2222-4222-8222-222222222202', '33333333-3333-4333-8333-333333333303');
-DELETE FROM auth.users WHERE id IN ('22222222-2222-4222-8222-222222222202', '33333333-3333-4333-8333-333333333303');
+  '11111111-1111-4111-8111-111111111104','11111111-1111-4111-8111-111111111105',
+  '11111111-1111-4111-8111-111111111106');
+DELETE FROM public.resident_reward_awards WHERE user_id IN (:'r1_id', '22222222-2222-4222-8222-222222222202', '33333333-3333-4333-8333-333333333303', '44444444-4444-4444-8444-444444444404', '55555555-5555-4555-8555-555555555505');
+DELETE FROM public.coin_transactions WHERE user_id IN (:'r1_id', '22222222-2222-4222-8222-222222222202', '33333333-3333-4333-8333-333333333303', '44444444-4444-4444-8444-444444444404', '55555555-5555-4555-8555-555555555505');
+DELETE FROM public.leaderboard WHERE user_id IN (:'r1_id', '22222222-2222-4222-8222-222222222202', '33333333-3333-4333-8333-333333333303', '44444444-4444-4444-8444-444444444404', '55555555-5555-4555-8555-555555555505');
+DELETE FROM public.profiles WHERE user_id IN ('22222222-2222-4222-8222-222222222202', '33333333-3333-4333-8333-333333333303', '44444444-4444-4444-8444-444444444404', '55555555-5555-4555-8555-555555555505');
+DELETE FROM auth.users WHERE id IN ('22222222-2222-4222-8222-222222222202', '33333333-3333-4333-8333-333333333303', '44444444-4444-4444-8444-444444444404', '55555555-5555-4555-8555-555555555505');
 
 INSERT INTO auth.users (id, email) VALUES
   ('22222222-2222-4222-8222-222222222202', 'resident2.rewards@example.test'),
-  ('33333333-3333-4333-8333-333333333303', 'resident3.rewards@example.test');
+  ('33333333-3333-4333-8333-333333333303', 'resident3.rewards@example.test'),
+  ('44444444-4444-4444-8444-444444444404', 'guest.rewards@example.test'),
+  ('55555555-5555-4555-8555-555555555505', 'pending.rewards@example.test');
 INSERT INTO public.profiles (user_id, participant_status, approved, display_name, first_name, last_name)
 VALUES
   ('22222222-2222-4222-8222-222222222202', 'club_resident', true, 'Тест Резидентова', 'Тест', 'Резидентова'),
-  ('33333333-3333-4333-8333-333333333303', 'club_resident', true, 'Проверка Третьякова', 'Проверка', 'Третьякова');
+  ('33333333-3333-4333-8333-333333333303', 'club_resident', true, 'Проверка Третьякова', 'Проверка', 'Третьякова'),
+  ('44444444-4444-4444-8444-444444444404', 'guest', true, 'Гость Нерезидентов', 'Гость', 'Нерезидентов'),
+  ('55555555-5555-4555-8555-555555555505', 'club_resident', false, 'Ожидание Неподтверждённых', 'Ожидание', 'Неподтверждённых');
 
 -- События недели зачёта 2026-11-23 (Пн 06:00 МСК): БЖЖ / ОФП / кикбоксинг.
 INSERT INTO public.schedules (id, title, activity_type, start_time, end_time, schedule_type, club_kind, booking_mode, is_active)
@@ -46,7 +61,15 @@ VALUES
   ('11111111-1111-4111-8111-111111111101', 'БЖЖ', 'БЖЖ', '2026-11-23 06:00:00+03', '2026-11-23 07:30:00+03', 'club', 'training_bjj', 'free', true),
   ('11111111-1111-4111-8111-111111111102', 'ОФП', 'ОФП', '2026-11-25 06:00:00+03', '2026-11-25 07:30:00+03', 'club', 'training_ofp', 'free', true),
   ('11111111-1111-4111-8111-111111111103', 'Кикбоксинг', 'Кикбоксинг', '2026-11-27 06:00:00+03', '2026-11-27 07:30:00+03', 'club', 'training_kick', 'free', true),
-  ('11111111-1111-4111-8111-111111111104', 'Встреча без истории', 'Встреча', '2026-11-25 19:00:00+03', '2026-11-25 20:00:00+03', 'club', 'other', 'free', true);
+  ('11111111-1111-4111-8111-111111111104', 'Встреча без истории', 'Встреча', '2026-11-25 19:00:00+03', '2026-11-25 20:00:00+03', 'club', 'other', 'free', true),
+  ('11111111-1111-4111-8111-111111111105', 'Встреча с регистрацией', 'Встреча', '2026-11-26 19:00:00+03', '2026-11-26 20:00:00+03', 'club', 'other', 'free', true),
+  ('11111111-1111-4111-8111-111111111106', 'Платное занятие', 'Семинар', '2026-11-26 12:00:00+03', '2026-11-26 13:30:00+03', 'club', 'other', 'paid', true);
+
+-- «Голая» регистрация без отметок (событие 105) и платная бронь (событие 106).
+INSERT INTO public.schedule_participants (schedule_id, user_id)
+VALUES ('11111111-1111-4111-8111-111111111105', '22222222-2222-4222-8222-222222222202');
+INSERT INTO public.paid_bookings (schedule_id, user_id, booking_status)
+VALUES ('11111111-1111-4111-8111-111111111106', '22222222-2222-4222-8222-222222222202', 'confirmed');
 
 -- История интенсива: r1 = 35 баллов, r2 = 50 баллов (реестр резидентов пуст).
 INSERT INTO public.leaderboard (user_id, total_points, rank_position) VALUES
@@ -359,5 +382,147 @@ SELECT set_config('request.jwt.claims', jsonb_build_object('sub', '22222222-2222
 SELECT count(*)::text AS other_cnt FROM public.resident_reward_awards WHERE user_id = :'r1_id' \gset
 COMMIT;
 SELECT pg_temp.t_assert('T14 RLS: чужие награды не видны', :'other_cnt', '0');
+
+-- ---------------------------------------------------------------------------
+-- Тест 15 (REWARDS-02.1): цикл 3/3→2/3→3/3→2/3→3/3 под production-индексом
+-- uniq_coin_tx_source_rule. Каждая компенсирующая операция получает новый
+-- source_id; итог — 5 транзакций resident_week_full, нетто +70, история
+-- недельной награды длины 5 (awarded/reversed/restored/reversed/restored).
+-- К этому моменту уже есть: awarded (T4), reversed (T7), restored (T8).
+-- ---------------------------------------------------------------------------
+BEGIN;
+SELECT set_config('request.jwt.claims', jsonb_build_object('sub', :'founder_id', 'role', 'authenticated')::text, true);
+SELECT public.founder_confirm_attendance(
+  '11111111-1111-4111-8111-111111111103',
+  jsonb_build_array(jsonb_build_object('user_id', :'r1_id', 'attended', false)));
+COMMIT;
+
+BEGIN;
+SELECT set_config('request.jwt.claims', jsonb_build_object('sub', :'r1_id', 'role', 'authenticated')::text, true);
+SELECT (r->>'points_total') AS pts, (r->>'coins_from_awards') AS coins
+  FROM (SELECT public.get_resident_rewards_web() AS r) t \gset
+COMMIT;
+SELECT pg_temp.t_assert('T15 2/3: баллы=20', :'pts', '20');
+SELECT pg_temp.t_assert('T15 2/3: коины=0', :'coins', '0');
+
+BEGIN;
+SELECT set_config('request.jwt.claims', jsonb_build_object('sub', :'founder_id', 'role', 'authenticated')::text, true);
+SELECT public.founder_confirm_attendance(
+  '11111111-1111-4111-8111-111111111103',
+  jsonb_build_array(jsonb_build_object('user_id', :'r1_id', 'attended', true)));
+COMMIT;
+
+SELECT count(*)::text AS tx_cnt,
+       count(DISTINCT source_id)::text AS tx_src,
+       COALESCE(sum(amount),0)::text AS tx_sum
+  FROM public.coin_transactions
+ WHERE user_id = :'r1_id' AND source_type = 'resident_week_full' \gset
+SELECT pg_temp.t_assert('T15 цикл: транзакций=5', :'tx_cnt', '5');
+SELECT pg_temp.t_assert('T15 цикл: уникальных source_id=5', :'tx_src', '5');
+SELECT pg_temp.t_assert('T15 цикл: нетто=70', :'tx_sum', '70');
+
+SELECT status AS w_status, jsonb_array_length(history)::text AS w_hist,
+       (SELECT count(*)::text FROM jsonb_array_elements(history) h WHERE h ? 'tx_id') AS w_hist_tx
+  FROM public.resident_reward_awards
+ WHERE user_id = :'r1_id' AND award_kind = 'week_full' \gset
+SELECT pg_temp.t_assert('T15 цикл: неделя active', :'w_status', 'active');
+SELECT pg_temp.t_assert('T15 цикл: история недели=5', :'w_hist', '5');
+SELECT pg_temp.t_assert('T15 цикл: у всех записей истории есть tx_id', :'w_hist_tx', '5');
+
+BEGIN;
+SELECT set_config('request.jwt.claims', jsonb_build_object('sub', :'r1_id', 'role', 'authenticated')::text, true);
+SELECT (r->>'points_total') AS pts, (r->>'coins_from_awards') AS coins
+  FROM (SELECT public.get_resident_rewards_web() AS r) t \gset
+COMMIT;
+SELECT pg_temp.t_assert('T15 3/3 снова: баллы=40', :'pts', '40');
+SELECT pg_temp.t_assert('T15 3/3 снова: коины=70', :'coins', '70');
+
+-- ---------------------------------------------------------------------------
+-- Тест 16 (REWARDS-02.4): награды только действующим подтверждённым
+-- резидентам. Гость (approved, не резидент) и неподтверждённый резидент
+-- получают отметку посещения, но не награды и не коины.
+-- ---------------------------------------------------------------------------
+INSERT INTO public.schedule_participants (schedule_id, user_id)
+VALUES
+  ('11111111-1111-4111-8111-111111111103', '44444444-4444-4444-8444-444444444404'),
+  ('11111111-1111-4111-8111-111111111103', '55555555-5555-4555-8555-555555555505');
+
+BEGIN;
+SELECT set_config('request.jwt.claims', jsonb_build_object('sub', :'founder_id', 'role', 'authenticated')::text, true);
+SELECT (r->>'updated') AS updated, (r->>'awards') AS awards
+  FROM (SELECT public.founder_confirm_attendance(
+    '11111111-1111-4111-8111-111111111103',
+    jsonb_build_array(
+      jsonb_build_object('user_id', '44444444-4444-4444-8444-444444444404', 'attended', true),
+      jsonb_build_object('user_id', '55555555-5555-4555-8555-555555555505', 'attended', true))) AS r) t \gset
+COMMIT;
+SELECT pg_temp.t_assert('T16 посещения зафиксированы (updated=2)', :'updated', '2');
+SELECT pg_temp.t_assert('T16 наград нет (awards=[])', :'awards', '[]');
+
+SELECT count(*)::text AS nr_awards FROM public.resident_reward_awards
+ WHERE user_id IN ('44444444-4444-4444-8444-444444444404', '55555555-5555-4555-8555-555555555505') \gset
+SELECT pg_temp.t_assert('T16 записей наград не создано', :'nr_awards', '0');
+
+SELECT count(*)::text AS nr_coins FROM public.coin_transactions
+ WHERE user_id IN ('44444444-4444-4444-8444-444444444404', '55555555-5555-4555-8555-555555555505') \gset
+SELECT pg_temp.t_assert('T16 коинов не начислено', :'nr_coins', '0');
+
+SELECT count(*)::text AS nr_att FROM public.schedule_participants
+ WHERE schedule_id = '11111111-1111-4111-8111-111111111103'
+   AND user_id IN ('44444444-4444-4444-8444-444444444404', '55555555-5555-4555-8555-555555555505')
+   AND attended = true AND attended_marked_at IS NOT NULL \gset
+SELECT pg_temp.t_assert('T16 посещение в журнале сохранено', :'nr_att', '2');
+
+-- ---------------------------------------------------------------------------
+-- Тест 17 (REWARDS-02.2): отмена события с «голой» регистрацией и события с
+-- платной бронью — деактивация, а не удаление (прямой DELETE запрещён и
+-- сломался бы о FK paid_bookings … ON DELETE RESTRICT).
+-- ---------------------------------------------------------------------------
+BEGIN;
+SELECT set_config('request.jwt.claims', jsonb_build_object('sub', :'founder_id', 'role', 'authenticated')::text, true);
+SELECT (r->>'action') AS action FROM (SELECT public.founder_cancel_event_web('11111111-1111-4111-8111-111111111105') AS r) t \gset
+COMMIT;
+SELECT pg_temp.t_assert('T17 событие с регистрацией деактивировано', :'action', 'deactivated');
+SELECT pg_temp.t_assert('T17 регистрация сохранена',
+  (SELECT count(*)::text FROM public.schedule_participants WHERE schedule_id = '11111111-1111-4111-8111-111111111105'), '1');
+
+BEGIN;
+SELECT set_config('request.jwt.claims', jsonb_build_object('sub', :'founder_id', 'role', 'authenticated')::text, true);
+SELECT (r->>'action') AS action FROM (SELECT public.founder_cancel_event_web('11111111-1111-4111-8111-111111111106') AS r) t \gset
+COMMIT;
+SELECT pg_temp.t_assert('T17 платное событие деактивировано', :'action', 'deactivated');
+SELECT pg_temp.t_assert('T17 бронь сохранена',
+  (SELECT count(*)::text FROM public.paid_bookings WHERE schedule_id = '11111111-1111-4111-8111-111111111106'), '1');
+
+-- ---------------------------------------------------------------------------
+-- Тест 18 (REWARDS-02.5): после coin-balance-access-up.sql anon лишён
+-- EXECUTE на get_user_coin_balance, authenticated и service_role сохраняют
+-- доступ (кабинет/магазин вызывают как authenticated, mcp — service_role).
+-- ---------------------------------------------------------------------------
+BEGIN;
+SET LOCAL ROLE anon;
+DO $$
+BEGIN
+  BEGIN
+    PERFORM public.get_user_coin_balance('22222222-2222-4222-8222-222222222202'::uuid);
+    RAISE EXCEPTION 'FAIL T18: anon сохранил EXECUTE на get_user_coin_balance';
+  EXCEPTION WHEN insufficient_privilege THEN
+    RAISE NOTICE 'PASS T18 anon без доступа к get_user_coin_balance';
+  END;
+END $$;
+COMMIT;
+
+BEGIN;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', jsonb_build_object('sub', :'r1_id', 'role', 'authenticated')::text, true);
+SELECT pg_temp.t_assert('T18 authenticated: баланс доступен (570=70 бонус+500 вручную)',
+  public.get_user_coin_balance(:'r1_id')::text, '570');
+COMMIT;
+
+BEGIN;
+SET LOCAL ROLE service_role;
+SELECT pg_temp.t_assert('T18 service_role: баланс доступен',
+  public.get_user_coin_balance('22222222-2222-4222-8222-222222222202'::uuid)::text, '0');
+COMMIT;
 
 DO $$ BEGIN RAISE NOTICE 'ACCEPTANCE OK: все последовательные сценарии пройдены'; END $$;

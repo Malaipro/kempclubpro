@@ -18,16 +18,19 @@ case "$DB_URL" in
   *) echo "ОТКАЗ: KEMP_TEST_DB_URL должен указывать на локальную БД (127.0.0.1/localhost)." >&2; exit 1;;
 esac
 
-echo "== 1/4 fixture =="
+echo "== 1/5 fixture =="
 psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f test-fixture.sql
 
-echo "== 2/4 up.sql (staging) =="
+echo "== 2/5 up.sql (staging) =="
 psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f up.sql
 
-echo "== 3/4 последовательные приёмочные сценарии =="
+echo "== 3/5 ограничение get_user_coin_balance (staging) =="
+psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f coin-balance-access-up.sql
+
+echo "== 4/5 последовательные приёмочные сценарии =="
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f test-acceptance.sql
 
-echo "== 4/4 параллельные подтверждения (сценарий 6) =="
+echo "== 5/5 параллельные подтверждения (сценарий 6) =="
 FOUNDER_ID=$(psql "$DB_URL" -tAc "SELECT id FROM auth.users WHERE email='admin.pr10@example.test'")
 R2='22222222-2222-4222-8222-222222222202'
 R3='33333333-3333-4333-8333-333333333303'
@@ -43,10 +46,12 @@ SQL
 
 # 6a: два параллельных подтверждения одного события одному участнику.
 # Отдельные события недели 2026-11-23 (E1 перенесён, E2 деактивировано в T9/T10).
-E1='11111111-1111-4111-8111-111111111105'
-E2='11111111-1111-4111-8111-111111111106'
-E3='11111111-1111-4111-8111-111111111107'
+# ID 110-112: 100-106 заняты сценариями test-acceptance.sql.
+E1='11111111-1111-4111-8111-111111111110'
+E2='11111111-1111-4111-8111-111111111111'
+E3='11111111-1111-4111-8111-111111111112'
 psql "$DB_URL" -q <<SQL
+DELETE FROM public.schedule_participants WHERE schedule_id IN ('$E1','$E2','$E3');
 DELETE FROM public.schedules WHERE id IN ('$E1','$E2','$E3');
 INSERT INTO public.schedules (id, title, activity_type, start_time, end_time, schedule_type, club_kind, booking_mode, is_active)
 VALUES

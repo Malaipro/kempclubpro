@@ -45,6 +45,12 @@ CREATE TABLE IF NOT EXISTS public.coin_transactions (
 CREATE UNIQUE INDEX IF NOT EXISTS uq_coin_tx_referral_lead
   ON public.coin_transactions(source_id) WHERE source_type = 'referral_lead';
 
+-- Реплика production-ограничения (сообщено владельцем 2026-11-27): уникальный
+-- индекс на источник начисления. Каждая операция наград обязана иметь
+-- собственный source_id — см. _resident_week_coin_op в up.sql.
+CREATE UNIQUE INDEX IF NOT EXISTS uniq_coin_tx_source_rule
+  ON public.coin_transactions(user_id, source_type, source_id, rule_id);
+
 CREATE TABLE IF NOT EXISTS public.leaderboard (
   id uuid DEFAULT gen_random_uuid() NOT NULL PRIMARY KEY,
   user_id uuid NOT NULL UNIQUE,
@@ -149,6 +155,11 @@ AS $$
   FROM public.coin_transactions
   WHERE user_id = p_user_id;
 $$;
+
+-- Реплика prod-состояния: EXECUTE выдан всем, включая anon (риск доступа к
+-- чужому балансу). Ограничение готовится отдельным staging-файлом
+-- coin-balance-access-up.sql; тест совместимости — в test-acceptance.sql.
+GRANT EXECUTE ON FUNCTION public.get_user_coin_balance(uuid) TO anon, authenticated, service_role;
 
 CREATE OR REPLACE FUNCTION public.award_coins_by_rule(p_user_id uuid, p_rule_code text, p_source_type text DEFAULT NULL::text, p_source_id uuid DEFAULT NULL::uuid, p_reason text DEFAULT NULL::text, p_amount_override integer DEFAULT NULL::integer)
  RETURNS jsonb

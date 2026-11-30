@@ -503,33 +503,14 @@ export const ClubScheduleManagement: React.FC<{ previewApi?: ClubSchedulePreview
       });
       await fetchSchedules();
     } catch (err) {
-      // Если RPC ещё не применён на сервере — прежнее поведение (прямое удаление).
-      if (!/Could not find the function|schema cache/i.test((err as Error).message)) {
-        console.error('Error deleting schedule:', err);
-        toast({
-          title: 'Ошибка',
-          description: 'Не удалось удалить мероприятие',
-          variant: 'destructive',
-        });
-        return;
-      }
-      try {
-        const { error } = await supabase
-          .from('schedules')
-          .delete()
-          .eq('id', id);
-
-        if (error) throw error;
-        toast({ title: 'Успех', description: 'Мероприятие удалено' });
-        await fetchSchedules();
-      } catch (fallbackErr) {
-        console.error('Error deleting schedule:', fallbackErr);
-        toast({
-          title: 'Ошибка',
-          description: 'Не удалось удалить мероприятие',
-          variant: 'destructive',
-        });
-      }
+      // Прямого удаления нет намеренно: при недоступности серверной функции
+      // событие сохраняется, чтобы не потерять историю посещений и броней.
+      console.error('Error cancelling schedule:', err);
+      toast({
+        title: 'Ошибка',
+        description: 'Отмена недоступна: серверная функция не установлена. Мероприятие сохранено.',
+        variant: 'destructive',
+      });
     }
   };
 

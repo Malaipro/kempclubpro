@@ -1,17 +1,37 @@
 -- ============================================================================
--- sql/resident-rewards/down.sql — откат resident-rewards.
+-- sql/resident-rewards/down.sql — откат resident-rewards (FAIL-CLOSED).
+--
+-- Если в resident_reward_awards есть хотя бы одна запись, откат ПРЕРЫВАЕТСЯ
+-- исключением: удаление реестра при живых начислениях оставило бы
+-- осиротевшие coin_transactions без возможности сверки. Сначала выполните
+-- down-compensate.sql (обращает активные награды компенсирующими
+-- транзакциями и фиксирует это в истории), затем повторите down.sql.
+--
 -- Восстанавливает версии функций из:
 --   * main:sql/resident-checkins/up.sql (founder_confirm_attendance);
 --   * sql/resident-checkins-request/up.sql (get_resident_checkins_web);
---   * sql/web-app-resident.sql (get_resident_rating_web).
--- Записи coin_transactions не удаляются (append-only журнал): обращение
--- начислений при необходимости делается компенсирующими записями вручную.
+--   * sql/web-app-resident.sql (get_resident_rating_web — ИСПРАВЛЕННАЯ
+--     сборка: позиция вычисляется в том же операторе, что и CTE ranked;
+--     прежняя двухоператорная версия обращалась к CTE вне области видимости).
+-- Записи coin_transactions не удаляются (append-only журнал).
 -- ============================================================================
 BEGIN;
+
+DO $$
+DECLARE
+  v_cnt integer;
+BEGIN
+  SELECT count(*) INTO v_cnt FROM public.resident_reward_awards;
+  IF v_cnt > 0 THEN
+    RAISE EXCEPTION 'down.sql отказ: resident_reward_awards содержит % записей. '
+      'Сначала примените down-compensate.sql (компенсация начислений), затем повторите откат.', v_cnt;
+  END IF;
+END $$;
 
 DROP FUNCTION IF EXISTS public.get_resident_rewards_web();
 DROP FUNCTION IF EXISTS public.founder_cancel_event_web(uuid);
 DROP FUNCTION IF EXISTS public._resident_apply_training_award(uuid, uuid, boolean, uuid);
+DROP FUNCTION IF EXISTS public._resident_week_coin_op(uuid, integer, text, uuid, uuid);
 DROP TABLE IF EXISTS public.resident_reward_awards;
 
 -- founder_confirm_attendance — версия resident-checkins (без начислений).
@@ -106,6 +126,8 @@ REVOKE ALL ON FUNCTION public.get_resident_checkins_web(integer) FROM PUBLIC, an
 GRANT EXECUTE ON FUNCTION public.get_resident_checkins_web(integer) TO authenticated;
 
 -- get_resident_rating_web — версия web-app-resident (только leaderboard).
+-- Позиция вычисляется скалярным подзапросом в том же операторе, что и CTE
+-- ranked: CTE не виден за пределами своего оператора.
 CREATE OR REPLACE FUNCTION public.get_resident_rating_web()
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -135,12 +157,11 @@ BEGIN
            'total_points', r.total_points,
            'position', r.pos,
            'is_me', r.user_id = v_uid
-         ) ORDER BY r.pos), '[]'::jsonb)
-    INTO v_entries
+         ) ORDER BY r.pos), '[]'::jsonb),
+         (SELECT r2.pos FROM ranked AS r2 WHERE r2.user_id = v_uid)
+    INTO v_entries, v_my_position
     FROM ranked r
     JOIN profiles pr ON pr.user_id = r.user_id;
-
-  SELECT pos INTO v_my_position FROM ranked WHERE user_id = v_uid;
 
   RETURN jsonb_build_object(
     'ok', true,
