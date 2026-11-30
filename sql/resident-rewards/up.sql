@@ -417,6 +417,89 @@ REVOKE ALL ON FUNCTION public.founder_set_event_kind(uuid, text, date) FROM PUBL
 GRANT EXECUTE ON FUNCTION public.founder_set_event_kind(uuid, text, date) TO authenticated;
 
 -- ----------------------------------------------------------------------------
+-- 4c. Триггер защиты недели зачёта на уровне БД (REWARDS-05).
+--     Форма редактирования мероприятия делает прямой UPDATE schedules
+--     (start_time и др.) мимо founder_set_event_kind — защита реализована
+--     триггером, чтобы прямые UPDATE проходили те же правила:
+--       * защищённое событие = подтверждённая посещаемость (attended_marked_at)
+--         или записи resident_reward_awards;
+--       * смена club_kind запрещена;
+--       * перенос даты закрепляет исходную неделю зачёта: при пустом
+--         week_anchor старая вычисленная неделя проставляется якорем
+--         автоматически, поэтому перенос не меняет зачёт;
+--       * явная смена недели зачёта (week_anchor в другую неделю) запрещена;
+--       * согласованность названия и вида: если title/activity_type после
+--         правки распознаются как ДРУГОЙ вид тренировки
+--         (club_recurring_training_kind), правка отклоняется; нераспознанные
+--         (косметические) названия разрешены — club_kind остаётся истиной.
+--     События без истории, отмена (is_active) и прочие поля не ограничиваются.
+-- ----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public._resident_protect_confirmed_event()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_old_week date;
+  v_new_week date;
+  v_protected boolean;
+  v_mapped text;
+BEGIN
+  IF OLD.schedule_type <> 'club' THEN RETURN NEW; END IF;
+
+  SELECT EXISTS (
+           SELECT 1 FROM public.schedule_participants sp
+            WHERE sp.schedule_id = OLD.id AND sp.attended_marked_at IS NOT NULL
+         ) OR EXISTS (
+           SELECT 1 FROM public.resident_reward_awards ra WHERE ra.schedule_id = OLD.id
+         )
+    INTO v_protected;
+  IF NOT v_protected THEN RETURN NEW; END IF;
+
+  IF NEW.club_kind IS DISTINCT FROM OLD.club_kind THEN
+    RAISE EXCEPTION 'event_has_confirmed_attendance: изменение вида тренировки запрещено — событие имеет подтверждённую посещаемость или начисления'
+      USING ERRCODE = 'check_violation';
+  END IF;
+
+  -- Согласованность названия и вида: распознанный другой вид запрещён.
+  v_mapped := public.club_recurring_training_kind(NEW.title);
+  IF v_mapped IS NOT NULL AND v_mapped IS DISTINCT FROM NEW.club_kind THEN
+    RAISE EXCEPTION 'event_kind_mismatch: название «%» не соответствует виду тренировки события', NEW.title
+      USING ERRCODE = 'check_violation';
+  END IF;
+  v_mapped := public.club_recurring_training_kind(NEW.activity_type);
+  IF v_mapped IS NOT NULL AND v_mapped IS DISTINCT FROM NEW.club_kind THEN
+    RAISE EXCEPTION 'event_kind_mismatch: тип активности «%» не соответствует виду тренировки события', NEW.activity_type
+      USING ERRCODE = 'check_violation';
+  END IF;
+
+  v_old_week := public.club_week_start(OLD.start_time, OLD.week_anchor);
+
+  -- Перенос даты: закрепить исходную неделю якорем, если его не было.
+  IF NEW.start_time IS DISTINCT FROM OLD.start_time
+     AND NEW.week_anchor IS NULL AND OLD.week_anchor IS NULL THEN
+    NEW.week_anchor := v_old_week;
+  END IF;
+
+  v_new_week := public.club_week_start(NEW.start_time, NEW.week_anchor);
+  IF v_new_week <> v_old_week THEN
+    RAISE EXCEPTION 'event_has_confirmed_attendance: изменение недели зачёта запрещено — событие имеет подтверждённую посещаемость или начисления'
+      USING ERRCODE = 'check_violation';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public._resident_protect_confirmed_event() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS trg_resident_protect_confirmed_event ON public.schedules;
+CREATE TRIGGER trg_resident_protect_confirmed_event
+  BEFORE UPDATE ON public.schedules
+  FOR EACH ROW EXECUTE FUNCTION public._resident_protect_confirmed_event();
+
+-- ----------------------------------------------------------------------------
 -- 5. get_resident_checkins_web — деактивированные события с отметками
 --    резидента остаются в истории (R1). Активность по-прежнему обязательна
 --    для самоотметки на клиенте и в request_attendance_web.

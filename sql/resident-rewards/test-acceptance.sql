@@ -26,17 +26,20 @@ DELETE FROM public.schedule_participants WHERE schedule_id IN (
   '11111111-1111-4111-8111-111111111100','11111111-1111-4111-8111-111111111101',
   '11111111-1111-4111-8111-111111111102','11111111-1111-4111-8111-111111111103',
   '11111111-1111-4111-8111-111111111104','11111111-1111-4111-8111-111111111105',
-  '11111111-1111-4111-8111-111111111106');
+  '11111111-1111-4111-8111-111111111106','11111111-1111-4111-8111-111111111107',
+  '11111111-1111-4111-8111-111111111108');
 DELETE FROM public.paid_bookings WHERE schedule_id IN (
   '11111111-1111-4111-8111-111111111100','11111111-1111-4111-8111-111111111101',
   '11111111-1111-4111-8111-111111111102','11111111-1111-4111-8111-111111111103',
   '11111111-1111-4111-8111-111111111104','11111111-1111-4111-8111-111111111105',
-  '11111111-1111-4111-8111-111111111106');
+  '11111111-1111-4111-8111-111111111106','11111111-1111-4111-8111-111111111107',
+  '11111111-1111-4111-8111-111111111108');
 DELETE FROM public.schedules WHERE id IN (
   '11111111-1111-4111-8111-111111111100','11111111-1111-4111-8111-111111111101',
   '11111111-1111-4111-8111-111111111102','11111111-1111-4111-8111-111111111103',
   '11111111-1111-4111-8111-111111111104','11111111-1111-4111-8111-111111111105',
-  '11111111-1111-4111-8111-111111111106');
+  '11111111-1111-4111-8111-111111111106','11111111-1111-4111-8111-111111111107',
+  '11111111-1111-4111-8111-111111111108');
 DELETE FROM public.resident_reward_awards WHERE user_id IN (:'r1_id', '22222222-2222-4222-8222-222222222202', '33333333-3333-4333-8333-333333333303', '44444444-4444-4444-8444-444444444404', '55555555-5555-4555-8555-555555555505');
 DELETE FROM public.coin_transactions WHERE user_id IN (:'r1_id', '22222222-2222-4222-8222-222222222202', '33333333-3333-4333-8333-333333333303', '44444444-4444-4444-8444-444444444404', '55555555-5555-4555-8555-555555555505');
 DELETE FROM public.leaderboard WHERE user_id IN (:'r1_id', '22222222-2222-4222-8222-222222222202', '33333333-3333-4333-8333-333333333303', '44444444-4444-4444-8444-444444444404', '55555555-5555-4555-8555-555555555505');
@@ -63,7 +66,9 @@ VALUES
   ('11111111-1111-4111-8111-111111111103', 'Кикбоксинг', 'Кикбоксинг', '2026-11-27 06:00:00+03', '2026-11-27 07:30:00+03', 'club', 'training_kick', 'free', true),
   ('11111111-1111-4111-8111-111111111104', 'Встреча без истории', 'Встреча', '2026-11-25 19:00:00+03', '2026-11-25 20:00:00+03', 'club', 'other', 'free', true),
   ('11111111-1111-4111-8111-111111111105', 'Встреча с регистрацией', 'Встреча', '2026-11-26 19:00:00+03', '2026-11-26 20:00:00+03', 'club', 'other', 'free', true),
-  ('11111111-1111-4111-8111-111111111106', 'Платное занятие', 'Семинар', '2026-11-26 12:00:00+03', '2026-11-26 13:30:00+03', 'club', 'other', 'paid', true);
+  ('11111111-1111-4111-8111-111111111106', 'Платное занятие', 'Семинар', '2026-11-26 12:00:00+03', '2026-11-26 13:30:00+03', 'club', 'other', 'paid', true),
+  ('11111111-1111-4111-8111-111111111107', 'БЖЖ (перенос)', 'БЖЖ', '2026-11-23 09:00:00+03', '2026-11-23 10:00:00+03', 'club', 'training_bjj', 'free', true),
+  ('11111111-1111-4111-8111-111111111108', 'Сбор без отметок', 'Сбор', '2026-11-24 18:00:00+03', '2026-11-24 19:00:00+03', 'club', 'other', 'free', true);
 
 -- «Голая» регистрация без отметок (событие 105) и платная бронь (событие 106).
 INSERT INTO public.schedule_participants (schedule_id, user_id)
@@ -624,5 +629,132 @@ SET LOCAL ROLE service_role;
 SELECT pg_temp.t_assert('T18e service_role: баланс доступен',
   public.get_user_coin_balance('22222222-2222-4222-8222-222222222202'::uuid)::text, '0');
 COMMIT;
+
+-- ---------------------------------------------------------------------------
+-- Тест 20 (REWARDS-05): триггер защиты недели зачёта на уровне БД —
+-- прямой UPDATE schedules (путь формы редактирования мероприятия).
+--   T20a: перенос даты через границу недели без якоря — якорь проставляется
+--         автоматически, неделя зачёта сохраняется (клиент и БД).
+--   T20b: прямой UPDATE club_kind на защищённом событии отклоняется.
+--   T20c: прямой UPDATE week_anchor в другую неделю отклоняется.
+--   T20d: название/тип, распознаваемые как другой вид, отклоняются;
+--         косметическое переименование разрешено.
+--   T20e: незащищённое событие (регистрация без отметок) редактируется.
+--   T20f: после переносов рейтинг, коины, подтверждения и история неизменны.
+-- ---------------------------------------------------------------------------
+INSERT INTO public.schedule_participants (schedule_id, user_id)
+VALUES
+  ('11111111-1111-4111-8111-111111111107', :'r1_id'),
+  ('11111111-1111-4111-8111-111111111108', '22222222-2222-4222-8222-222222222202');
+
+BEGIN;
+SELECT set_config('request.jwt.claims', jsonb_build_object('sub', :'founder_id', 'role', 'authenticated')::text, true);
+SELECT (r->>'updated') AS updated FROM (SELECT public.founder_confirm_attendance(
+  '11111111-1111-4111-8111-111111111107',
+  jsonb_build_array(jsonb_build_object('user_id', :'r1_id', 'attended', true))) AS r) t \gset
+COMMIT;
+SELECT pg_temp.t_assert('T20 подготовка: E4 подтверждён', :'updated', '1');
+
+-- T20a: прямой перенос даты (week_anchor IS NULL) через границу недели.
+UPDATE public.schedules
+   SET start_time = start_time + interval '7 days',
+       end_time = end_time + interval '7 days'
+ WHERE id = '11111111-1111-4111-8111-111111111107';
+SELECT week_anchor::text AS anchor, public.club_week_start(start_time, week_anchor)::text AS wk
+  FROM public.schedules WHERE id = '11111111-1111-4111-8111-111111111107' \gset
+SELECT pg_temp.t_assert('T20a якорь проставлен автоматически', :'anchor', '2026-11-23');
+SELECT pg_temp.t_assert('T20a неделя зачёта сохранена', :'wk', '2026-11-23');
+
+BEGIN;
+SELECT set_config('request.jwt.claims', jsonb_build_object('sub', :'r1_id', 'role', 'authenticated')::text, true);
+SELECT e->>'week_start' AS wk
+  FROM (SELECT public.get_resident_checkins_web() AS r) t,
+       LATERAL jsonb_array_elements(t.r->'events') e
+ WHERE e->>'schedule_id' = '11111111-1111-4111-8111-111111111107' \gset
+COMMIT;
+SELECT pg_temp.t_assert('T20a у резидента неделя=2026-11-23', :'wk', '2026-11-23');
+
+-- T20b: прямой UPDATE club_kind отклоняется.
+DO $$
+BEGIN
+  BEGIN
+    UPDATE public.schedules SET club_kind = 'training_ofp'
+     WHERE id = '11111111-1111-4111-8111-111111111107';
+    RAISE EXCEPTION 'FAIL T20b: прямой UPDATE сменил club_kind на защищённом событии';
+  EXCEPTION WHEN check_violation THEN
+    RAISE NOTICE 'PASS T20b прямой UPDATE club_kind отклонён';
+  END;
+END $$;
+SELECT pg_temp.t_assert('T20b kind не изменился',
+  (SELECT club_kind FROM public.schedules WHERE id = '11111111-1111-4111-8111-111111111107'), 'training_bjj');
+
+-- T20c: прямой UPDATE week_anchor в другую неделю отклоняется.
+DO $$
+BEGIN
+  BEGIN
+    UPDATE public.schedules SET week_anchor = '2026-11-16'::date
+     WHERE id = '11111111-1111-4111-8111-111111111107';
+    RAISE EXCEPTION 'FAIL T20c: прямой UPDATE сменил week_anchor на защищённом событии';
+  EXCEPTION WHEN check_violation THEN
+    RAISE NOTICE 'PASS T20c прямой UPDATE week_anchor отклонён';
+  END;
+END $$;
+SELECT pg_temp.t_assert('T20c якорь не изменился',
+  (SELECT week_anchor::text FROM public.schedules WHERE id = '11111111-1111-4111-8111-111111111107'), '2026-11-23');
+
+-- T20d: распознанное «чужое» название отклоняется; косметическое разрешено.
+DO $$
+BEGIN
+  BEGIN
+    UPDATE public.schedules SET title = 'ОФП'
+     WHERE id = '11111111-1111-4111-8111-111111111107';
+    RAISE EXCEPTION 'FAIL T20d: название другого вида применено';
+  EXCEPTION WHEN check_violation THEN
+    RAISE NOTICE 'PASS T20d название другого вида отклонено';
+  END;
+END $$;
+SELECT pg_temp.t_assert('T20d название не изменилось',
+  (SELECT title FROM public.schedules WHERE id = '11111111-1111-4111-8111-111111111107'), 'БЖЖ (перенос)');
+
+UPDATE public.schedules SET title = 'Утренняя зарядка с Петей'
+ WHERE id = '11111111-1111-4111-8111-111111111107';
+SELECT pg_temp.t_assert('T20d косметическое переименование разрешено',
+  (SELECT title FROM public.schedules WHERE id = '11111111-1111-4111-8111-111111111107'), 'Утренняя зарядка с Петей');
+
+-- T20e: незащищённое событие редактируется свободно.
+UPDATE public.schedules
+   SET start_time = start_time + interval '14 days',
+       end_time = end_time + interval '14 days',
+       club_kind = 'training_ofp'
+ WHERE id = '11111111-1111-4111-8111-111111111108';
+SELECT pg_temp.t_assert('T20e незащищённое событие: kind обновлён',
+  (SELECT club_kind FROM public.schedules WHERE id = '11111111-1111-4111-8111-111111111108'), 'training_ofp');
+
+-- T20f: инварианты после переносов (баллы 40+E4=50, коины 70, рейтинг 35+50=85).
+BEGIN;
+SELECT set_config('request.jwt.claims', jsonb_build_object('sub', :'r1_id', 'role', 'authenticated')::text, true);
+SELECT (r->>'points_total') AS pts, (r->>'coins_from_awards') AS coins, (r->>'trainings_confirmed') AS trn
+  FROM (SELECT public.get_resident_rewards_web() AS r) t \gset
+COMMIT;
+SELECT pg_temp.t_assert('T20f баллы=50 (40+E4)', :'pts', '50');
+SELECT pg_temp.t_assert('T20f коины=70', :'coins', '70');
+SELECT pg_temp.t_assert('T20f подтверждённых тренировок=4', :'trn', '4');
+
+BEGIN;
+SELECT set_config('request.jwt.claims', jsonb_build_object('sub', :'founder_id', 'role', 'authenticated')::text, true);
+SELECT pg_temp.t_assert('T20f баланс=570', public.get_user_coin_balance(:'r1_id')::text, '570');
+COMMIT;
+
+SELECT count(*)::text AS att_cnt FROM public.schedule_participants
+ WHERE schedule_id = '11111111-1111-4111-8111-111111111107'
+   AND attended = true AND attended_marked_at IS NOT NULL \gset
+SELECT pg_temp.t_assert('T20f подтверждение E4 на месте', :'att_cnt', '1');
+
+BEGIN;
+SELECT set_config('request.jwt.claims', jsonb_build_object('sub', :'r1_id', 'role', 'authenticated')::text, true);
+SELECT (SELECT e->>'total_points' FROM jsonb_array_elements(r->'entries') e WHERE (e->>'is_me')::boolean) AS my_points
+  FROM (SELECT public.get_resident_rating_web() AS r) t \gset
+COMMIT;
+SELECT pg_temp.t_assert('T20f рейтинг=85 (35 интенсив + 50 резидент)', :'my_points', '85');
 
 DO $$ BEGIN RAISE NOTICE 'ACCEPTANCE OK: все последовательные сценарии пройдены'; END $$;

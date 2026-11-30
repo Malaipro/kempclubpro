@@ -38,6 +38,8 @@ BEGIN
 END $$;
 
 -- Функции механики снимаются; реестр наград остаётся архивом истории.
+DROP TRIGGER IF EXISTS trg_resident_protect_confirmed_event ON public.schedules;
+DROP FUNCTION IF EXISTS public._resident_protect_confirmed_event();
 DROP FUNCTION IF EXISTS public.get_resident_rewards_web();
 DROP FUNCTION IF EXISTS public.founder_cancel_event_web(uuid);
 DROP FUNCTION IF EXISTS public._resident_apply_training_award(uuid, uuid, boolean, uuid);
