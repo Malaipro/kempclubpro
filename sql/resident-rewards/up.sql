@@ -366,6 +366,57 @@ REVOKE ALL ON FUNCTION public.founder_cancel_event_web(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.founder_cancel_event_web(uuid) TO authenticated;
 
 -- ----------------------------------------------------------------------------
+-- 4b. founder_set_event_kind — защита недели зачёта (REWARDS-04).
+--     Событие с подтверждённой посещаемостью (attended_marked_at у кого-либо)
+--     или с начислениями в resident_reward_awards нельзя «перекраивать»:
+--     смена club_kind или перенос недели зачёта разорвал бы связь между
+--     подтверждёнными отметками, наградами и пересчётом недели
+--     (_resident_apply_training_award пересчитывает по текущим kind/anchor).
+--     Семантические no-op (тот же kind, та же вычисленная неделя) разрешены —
+--     это сценарий переноса занятия с сохранением недели зачёта.
+--     События без такой истории редактируются свободно.
+-- ----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.founder_set_event_kind(p_schedule_id uuid, p_club_kind text, p_week_anchor date DEFAULT NULL)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE
+  v_event public.schedules%ROWTYPE;
+  v_new_kind text;
+  v_old_week date;
+  v_new_week date;
+  v_protected boolean;
+BEGIN
+  IF NOT public.is_kemp_founder(auth.uid()) THEN RETURN jsonb_build_object('ok',false,'error','forbidden'); END IF;
+  SELECT * INTO v_event FROM public.schedules WHERE id = p_schedule_id FOR UPDATE;
+  IF NOT FOUND OR v_event.schedule_type <> 'club' THEN RETURN jsonb_build_object('ok',false,'error','not_club_event'); END IF;
+
+  v_new_kind := NULLIF(p_club_kind, '');
+  v_old_week := public.club_week_start(v_event.start_time, v_event.week_anchor);
+  v_new_week := public.club_week_start(v_event.start_time,
+                COALESCE(p_week_anchor, v_event.week_anchor, public.club_week_start(v_event.start_time, NULL)));
+
+  SELECT EXISTS (
+           SELECT 1 FROM public.schedule_participants sp
+            WHERE sp.schedule_id = p_schedule_id AND sp.attended_marked_at IS NOT NULL
+         ) OR EXISTS (
+           SELECT 1 FROM public.resident_reward_awards ra WHERE ra.schedule_id = p_schedule_id
+         )
+    INTO v_protected;
+
+  IF v_protected AND (v_new_kind IS DISTINCT FROM v_event.club_kind OR v_new_week <> v_old_week) THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'event_has_confirmed_attendance',
+      'message', 'Событие имеет подтверждённую посещаемость или начисления; изменение вида и недели зачёта запрещено');
+  END IF;
+
+  UPDATE public.schedules SET club_kind = v_new_kind,
+         week_anchor = COALESCE(p_week_anchor, week_anchor, public.club_week_start(start_time, NULL))
+   WHERE id = p_schedule_id;
+  RETURN jsonb_build_object('ok', true);
+END $$;
+
+REVOKE ALL ON FUNCTION public.founder_set_event_kind(uuid, text, date) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.founder_set_event_kind(uuid, text, date) TO authenticated;
+
+-- ----------------------------------------------------------------------------
 -- 5. get_resident_checkins_web — деактивированные события с отметками
 --    резидента остаются в истории (R1). Активность по-прежнему обязательна
 --    для самоотметки на клиенте и в request_attendance_web.

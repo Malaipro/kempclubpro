@@ -272,6 +272,69 @@ COMMIT;
 SELECT pg_temp.t_assert('T9 баллы не изменились (40)', :'pts', '40');
 
 -- ---------------------------------------------------------------------------
+-- Тест 19 (REWARDS-04): защита недели зачёта в founder_set_event_kind.
+--   T19a: событие без истории редактируется свободно.
+--   T19b: смена club_kind на событии с подтверждённой посещаемостью и
+--         наградами отклоняется, значение не меняется.
+--   T19c: перенос недели зачёта (week_anchor) на таком событии отклоняется.
+--   T19d: семантический no-op (тот же kind и та же вычисленная неделя) на
+--         защищённом событии разрешён — сценарий переноса с сохранением
+--         недели зачёта не ломается.
+--   T19e: баллы, коины и реестр наград не изменились после отклонённых попыток.
+-- ---------------------------------------------------------------------------
+BEGIN;
+SELECT set_config('request.jwt.claims', jsonb_build_object('sub', :'founder_id', 'role', 'authenticated')::text, true);
+SELECT (r->>'ok') AS ok FROM (SELECT public.founder_set_event_kind(
+  '11111111-1111-4111-8111-111111111104', 'training_kick', NULL) AS r) t \gset
+COMMIT;
+SELECT pg_temp.t_assert('T19a событие без истории: изменение разрешено', :'ok', 'true');
+SELECT pg_temp.t_assert('T19a kind обновлён',
+  (SELECT club_kind FROM public.schedules WHERE id = '11111111-1111-4111-8111-111111111104'), 'training_kick');
+
+BEGIN;
+SELECT set_config('request.jwt.claims', jsonb_build_object('sub', :'founder_id', 'role', 'authenticated')::text, true);
+SELECT (r->>'ok') AS ok, (r->>'error') AS err FROM (SELECT public.founder_set_event_kind(
+  '11111111-1111-4111-8111-111111111103', 'training_ofp', NULL) AS r) t \gset
+COMMIT;
+SELECT pg_temp.t_assert('T19b смена kind отклонена (ok=false)', :'ok', 'false');
+SELECT pg_temp.t_assert('T19b причина=event_has_confirmed_attendance', :'err', 'event_has_confirmed_attendance');
+SELECT pg_temp.t_assert('T19b kind не изменился',
+  (SELECT club_kind FROM public.schedules WHERE id = '11111111-1111-4111-8111-111111111103'), 'training_kick');
+
+BEGIN;
+SELECT set_config('request.jwt.claims', jsonb_build_object('sub', :'founder_id', 'role', 'authenticated')::text, true);
+SELECT (r->>'ok') AS ok, (r->>'error') AS err FROM (SELECT public.founder_set_event_kind(
+  '11111111-1111-4111-8111-111111111103', 'training_kick', '2026-11-16'::date) AS r) t \gset
+COMMIT;
+SELECT pg_temp.t_assert('T19c перенос недели отклонён (ok=false)', :'ok', 'false');
+SELECT pg_temp.t_assert('T19c причина=event_has_confirmed_attendance', :'err', 'event_has_confirmed_attendance');
+SELECT pg_temp.t_assert('T19c week_anchor не изменился (NULL)',
+  (SELECT (week_anchor IS NULL)::text FROM public.schedules WHERE id = '11111111-1111-4111-8111-111111111103'), 'true');
+
+BEGIN;
+SELECT set_config('request.jwt.claims', jsonb_build_object('sub', :'founder_id', 'role', 'authenticated')::text, true);
+SELECT (r->>'ok') AS ok FROM (SELECT public.founder_set_event_kind(
+  '11111111-1111-4111-8111-111111111101', 'training_bjj', '2026-11-23'::date) AS r) t \gset
+COMMIT;
+SELECT pg_temp.t_assert('T19d no-op на защищённом событии разрешён', :'ok', 'true');
+
+BEGIN;
+SELECT set_config('request.jwt.claims', jsonb_build_object('sub', :'r1_id', 'role', 'authenticated')::text, true);
+SELECT (r->>'points_total') AS pts, (r->>'coins_from_awards') AS coins
+  FROM (SELECT public.get_resident_rewards_web() AS r) t \gset
+COMMIT;
+SELECT pg_temp.t_assert('T19e баллы не изменились (40)', :'pts', '40');
+SELECT pg_temp.t_assert('T19e коины не изменились (70)', :'coins', '70');
+
+SELECT count(*)::text AS aw_cnt FROM public.resident_reward_awards
+ WHERE user_id = :'r1_id' AND status = 'active' \gset
+SELECT pg_temp.t_assert('T19e активных наград=4', :'aw_cnt', '4');
+
+SELECT jsonb_array_length(history)::text AS w_hist FROM public.resident_reward_awards
+ WHERE user_id = :'r1_id' AND award_kind = 'week_full' \gset
+SELECT pg_temp.t_assert('T19e история недели не изменилась (3)', :'w_hist', '3');
+
+-- ---------------------------------------------------------------------------
 -- Тест 10: отмена занятия сохраняет историю и статистику; событие без
 -- истории удаляется. Отменённый экземпляр остаётся у резидента в истории.
 -- ---------------------------------------------------------------------------

@@ -82,6 +82,17 @@ END $$;
 REVOKE ALL ON FUNCTION public.founder_confirm_attendance(uuid, jsonb) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.founder_confirm_attendance(uuid, jsonb) TO authenticated;
 
+-- founder_set_event_kind — базовая версия resident-checkins (без защиты).
+CREATE OR REPLACE FUNCTION public.founder_set_event_kind(p_schedule_id uuid, p_club_kind text, p_week_anchor date DEFAULT NULL)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+BEGIN
+  IF NOT public.is_kemp_founder(auth.uid()) THEN RETURN jsonb_build_object('ok',false,'error','forbidden'); END IF;
+  UPDATE public.schedules SET club_kind = NULLIF(p_club_kind,''), week_anchor = COALESCE(p_week_anchor, week_anchor, public.club_week_start(start_time, NULL))
+   WHERE id = p_schedule_id AND schedule_type = 'club';
+  IF NOT FOUND THEN RETURN jsonb_build_object('ok',false,'error','not_club_event'); END IF;
+  RETURN jsonb_build_object('ok',true);
+END $$;
+
 -- get_resident_checkins_web — версия resident-checkins-request (только активные).
 CREATE OR REPLACE FUNCTION public.get_resident_checkins_web(p_weeks integer DEFAULT 12)
  RETURNS jsonb
