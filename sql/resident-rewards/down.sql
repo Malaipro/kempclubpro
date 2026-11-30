@@ -1,11 +1,18 @@
 -- ============================================================================
--- sql/resident-rewards/down.sql — откат resident-rewards (FAIL-CLOSED).
+-- sql/resident-rewards/down.sql — откат resident-rewards (FAIL-CLOSED,
+-- история сохраняется; TRUNCATE реестра НЕ требуется).
 --
--- Если в resident_reward_awards есть хотя бы одна запись, откат ПРЕРЫВАЕТСЯ
--- исключением: удаление реестра при живых начислениях оставило бы
--- осиротевшие coin_transactions без возможности сверки. Сначала выполните
--- down-compensate.sql (обращает активные награды компенсирующими
--- транзакциями и фиксирует это в истории), затем повторите down.sql.
+-- Принципы отката:
+--   * Активные (необращённые) награды блокируют откат: их коины уже выданы,
+--     а реестр — единственная сверка. Сначала выполните
+--     down-compensate.sql — он обращает активные награды компенсирующими
+--     записями coin_transactions (модель coin-операций та же: новый
+--     source_id каждой операции, tx_id в history) и фиксирует это в
+--     истории наград. Компенсация коинов задокументирована там отдельно.
+--   * После компенсации реестр НЕ удаляется и НЕ очищается: таблица
+--     resident_reward_awards остаётся как архив истории начислений и
+--     корректировок (RLS и индексы сохраняются). Удаляются только функции.
+--   * Записи coin_transactions — append-only журнал, не удаляются.
 --
 -- Восстанавливает версии функций из:
 --   * main:sql/resident-checkins/up.sql (founder_confirm_attendance);
@@ -13,26 +20,28 @@
 --   * sql/web-app-resident.sql (get_resident_rating_web — ИСПРАВЛЕННАЯ
 --     сборка: позиция вычисляется в том же операторе, что и CTE ranked;
 --     прежняя двухоператорная версия обращалась к CTE вне области видимости).
--- Записи coin_transactions не удаляются (append-only журнал).
 -- ============================================================================
 BEGIN;
 
 DO $$
 DECLARE
-  v_cnt integer;
+  v_active integer;
 BEGIN
-  SELECT count(*) INTO v_cnt FROM public.resident_reward_awards;
-  IF v_cnt > 0 THEN
-    RAISE EXCEPTION 'down.sql отказ: resident_reward_awards содержит % записей. '
-      'Сначала примените down-compensate.sql (компенсация начислений), затем повторите откат.', v_cnt;
+  SELECT count(*) INTO v_active
+    FROM public.resident_reward_awards
+   WHERE status = 'active';
+  IF v_active > 0 THEN
+    RAISE EXCEPTION 'down.sql отказ: resident_reward_awards содержит % АКТИВНЫХ наград с некомпенсированными начислениями. '
+      'Сначала примените down-compensate.sql (обращение с компенсирующими coin-операциями), затем повторите откат. '
+      'История реестра удаляться не будет.', v_active;
   END IF;
 END $$;
 
+-- Функции механики снимаются; реестр наград остаётся архивом истории.
 DROP FUNCTION IF EXISTS public.get_resident_rewards_web();
 DROP FUNCTION IF EXISTS public.founder_cancel_event_web(uuid);
 DROP FUNCTION IF EXISTS public._resident_apply_training_award(uuid, uuid, boolean, uuid);
 DROP FUNCTION IF EXISTS public._resident_week_coin_op(uuid, integer, text, uuid, uuid);
-DROP TABLE IF EXISTS public.resident_reward_awards;
 
 -- founder_confirm_attendance — версия resident-checkins (без начислений).
 CREATE OR REPLACE FUNCTION public.founder_confirm_attendance(p_schedule_id uuid, p_marks jsonb)

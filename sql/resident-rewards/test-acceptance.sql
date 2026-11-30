@@ -155,7 +155,10 @@ SELECT count(*)::text AS tx_cnt, COALESCE(sum(amount),0)::text AS tx_sum
   FROM public.coin_transactions WHERE user_id = :'r1_id' \gset
 SELECT pg_temp.t_assert('T4 транзакций=1', :'tx_cnt', '1');
 SELECT pg_temp.t_assert('T4 сумма коинов=70', :'tx_sum', '70');
+BEGIN;
+SELECT set_config('request.jwt.claims', jsonb_build_object('sub', :'founder_id', 'role', 'authenticated')::text, true);
 SELECT pg_temp.t_assert('T4 баланс RPC=70', public.get_user_coin_balance(:'r1_id')::text, '70');
+COMMIT;
 
 -- ---------------------------------------------------------------------------
 -- Тест 5: повторное подтверждение → 0 дополнительных начислений.
@@ -199,7 +202,10 @@ COMMIT;
 SELECT pg_temp.t_assert('T7 баллы=20', :'pts', '20');
 SELECT pg_temp.t_assert('T7 коины=0', :'coins', '0');
 SELECT pg_temp.t_assert('T7 бонусов=0', :'bonuses', '0');
+BEGIN;
+SELECT set_config('request.jwt.claims', jsonb_build_object('sub', :'founder_id', 'role', 'authenticated')::text, true);
 SELECT pg_temp.t_assert('T7 баланс RPC=0', public.get_user_coin_balance(:'r1_id')::text, '0');
+COMMIT;
 
 SELECT count(*)::text AS rev_cnt FROM public.resident_reward_awards
  WHERE user_id = :'r1_id' AND status = 'reversed' \gset
@@ -222,7 +228,10 @@ SELECT (r->>'points_total') AS pts, (r->>'coins_from_awards') AS coins
 COMMIT;
 SELECT pg_temp.t_assert('T8 баллы=40', :'pts', '40');
 SELECT pg_temp.t_assert('T8 коины=70', :'coins', '70');
+BEGIN;
+SELECT set_config('request.jwt.claims', jsonb_build_object('sub', :'founder_id', 'role', 'authenticated')::text, true);
 SELECT pg_temp.t_assert('T8 баланс RPC=70', public.get_user_coin_balance(:'r1_id')::text, '70');
+COMMIT;
 
 SELECT count(*)::text AS aw_cnt FROM public.resident_reward_awards WHERE user_id = :'r1_id' \gset
 SELECT pg_temp.t_assert('T8 записей наград=4 (3 тренировки + неделя)', :'aw_cnt', '4');
@@ -311,8 +320,11 @@ BEGIN;
 SELECT set_config('request.jwt.claims', jsonb_build_object('sub', :'founder_id', 'role', 'authenticated')::text, true);
 SELECT public.admin_adjust_coins(:'r1_id', 500, 'Ручная корректировка (тест)');
 COMMIT;
+BEGIN;
+SELECT set_config('request.jwt.claims', jsonb_build_object('sub', :'founder_id', 'role', 'authenticated')::text, true);
 SELECT pg_temp.t_assert('T11 баланс=570 (70 бонус + 500 вручную)',
   public.get_user_coin_balance(:'r1_id')::text, '570');
+COMMIT;
 
 BEGIN;
 SELECT set_config('request.jwt.claims', jsonb_build_object('sub', :'r1_id', 'role', 'authenticated')::text, true);
@@ -495,9 +507,13 @@ SELECT pg_temp.t_assert('T17 бронь сохранена',
   (SELECT count(*)::text FROM public.paid_bookings WHERE schedule_id = '11111111-1111-4111-8111-111111111106'), '1');
 
 -- ---------------------------------------------------------------------------
--- Тест 18 (REWARDS-02.5): после coin-balance-access-up.sql anon лишён
--- EXECUTE на get_user_coin_balance, authenticated и service_role сохраняют
--- доступ (кабинет/магазин вызывают как authenticated, mcp — service_role).
+-- Тест 18 (REWARDS-02.5 + REWARDS-03.1): доступ к get_user_coin_balance.
+--   T18a: anon — нет EXECUTE (42501).
+--   T18b: владелец читает свой баланс.
+--   T18c: обычный authenticated НЕ может прочитать чужой баланс (отказ).
+--   T18d: основатель (в стенде is_admin) читает чужой баланс.
+--   T18e: service_role (mcp) читает баланс.
+-- Кабинет/магазин вызывают как authenticated (свой id), mcp — service_role.
 -- ---------------------------------------------------------------------------
 BEGIN;
 SET LOCAL ROLE anon;
@@ -505,9 +521,9 @@ DO $$
 BEGIN
   BEGIN
     PERFORM public.get_user_coin_balance('22222222-2222-4222-8222-222222222202'::uuid);
-    RAISE EXCEPTION 'FAIL T18: anon сохранил EXECUTE на get_user_coin_balance';
+    RAISE EXCEPTION 'FAIL T18a: anon сохранил EXECUTE на get_user_coin_balance';
   EXCEPTION WHEN insufficient_privilege THEN
-    RAISE NOTICE 'PASS T18 anon без доступа к get_user_coin_balance';
+    RAISE NOTICE 'PASS T18a anon без доступа к get_user_coin_balance';
   END;
 END $$;
 COMMIT;
@@ -515,13 +531,34 @@ COMMIT;
 BEGIN;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims', jsonb_build_object('sub', :'r1_id', 'role', 'authenticated')::text, true);
-SELECT pg_temp.t_assert('T18 authenticated: баланс доступен (570=70 бонус+500 вручную)',
+SELECT pg_temp.t_assert('T18b владелец: свой баланс доступен (570=70 бонус+500 вручную)',
+  public.get_user_coin_balance(:'r1_id')::text, '570');
+COMMIT;
+
+BEGIN;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', jsonb_build_object('sub', '22222222-2222-4222-8222-222222222202', 'role', 'authenticated')::text, true);
+DO $$
+BEGIN
+  BEGIN
+    PERFORM public.get_user_coin_balance((SELECT id FROM auth.users WHERE email='resident.pr10@example.test'));
+    RAISE EXCEPTION 'FAIL T18c: authenticated прочитал ЧУЖОЙ баланс';
+  EXCEPTION WHEN insufficient_privilege THEN
+    RAISE NOTICE 'PASS T18c чужой баланс недоступен обычному authenticated';
+  END;
+END $$;
+COMMIT;
+
+BEGIN;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', jsonb_build_object('sub', :'founder_id', 'role', 'authenticated')::text, true);
+SELECT pg_temp.t_assert('T18d основатель: баланс резидента доступен (570)',
   public.get_user_coin_balance(:'r1_id')::text, '570');
 COMMIT;
 
 BEGIN;
 SET LOCAL ROLE service_role;
-SELECT pg_temp.t_assert('T18 service_role: баланс доступен',
+SELECT pg_temp.t_assert('T18e service_role: баланс доступен',
   public.get_user_coin_balance('22222222-2222-4222-8222-222222222202'::uuid)::text, '0');
 COMMIT;
 

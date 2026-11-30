@@ -20,19 +20,27 @@
   риск R1), обновлённые `get_resident_checkins_web` (отменённые события с
   отметками остаются в истории) и `get_resident_rating_web` (баллы интенсива +
   активные баллы резидентов), новый `get_resident_rewards_web`.
-- `down.sql` — откат, **fail-closed**: при непустом реестре наград прерывается
-  исключением (сначала `down-compensate.sql`). Восстанавливает прежние версии
-  функций; `get_resident_rating_web` восстанавливается исправленной версией
-  (позиция в одном операторе с CTE `ranked` — двухоператорный вариант с
-  обращением к CTE вне области видимости не восстанавливается).
-- `down-compensate.sql` — безопасный сценарий перед откатом: обращает все
-  активные награды компенсирующими записями `coin_transactions` (новый
-  `source_id` каждой операции), история фиксируется в `history`. Реестр после
-  компенсации очищается вручную (TRUNCATE) — только тогда `down.sql` проходит.
+- `down.sql` — откат, **fail-closed, история сохраняется (REWARDS-03)**:
+  блокируется только на АКТИВНЫХ (необращённых) наградах — сначала
+  `down-compensate.sql`. После компенсации таблица `resident_reward_awards`
+  НЕ удаляется и НЕ очищается: остаётся архивом истории начислений и
+  корректировок (RLS и индексы сохраняются), TRUNCATE не требуется.
+  Удаляются только функции механики. `get_resident_rating_web`
+  восстанавливается исправленной версией (позиция в одном операторе с CTE
+  `ranked` — двухоператорный вариант с обращением к CTE вне области
+  видимости не восстанавливается).
+- `down-compensate.sql` — компенсация коинов перед откатом (документирует
+  финансовую сторону отдельно): обращает все активные награды
+  компенсирующими записями `coin_transactions` (новый `source_id` каждой
+  операции), фиксирует в `history` (`rollback_compensated`).
 - `coin-balance-access-up.sql` / `coin-balance-access-down.sql` — отдельный
-  staging: снимает EXECUTE на `get_user_coin_balance(uuid)` с PUBLIC/anon,
-  оставляет authenticated + service_role (в рабочей БД anon имеет EXECUTE —
-  риск чтения чужого баланса). Возврат к prod-состоянию — down-файл.
+  staging доступа к балансу (REWARDS-03, усилено): REVOKE EXECUTE от
+  PUBLIC/anon + проверка внутри функции — чужой баланс доступен только
+  основателю (`is_kemp_founder`), административным операциям (`is_admin`) и
+  service_role; владелец читает свой баланс. Внутренние пересчёты
+  (`award_coins_by_rule`, `admin_adjust_coins`) идут через
+  `_internal_get_user_coin_balance` и не затрагиваются. Down-файл возвращает
+  prod-состояние (EXECUTE всем, без проверки владельца).
 - `test-fixture.sql` — ТОЛЬКО локальный стенд: достраивает схему геймификации
   по `migration-mira-v5` и founder-RPC по `main:sql/resident-checkins/up.sql`;
   `is_kemp_founder` подменён на «любой super_admin стенда». Реплицирует
@@ -97,12 +105,40 @@
   `activity_checkins` существуют в рабочей БД (VERIFIED_LOG, REST `limit=0`).
 - `get_user_coin_balance(uuid)` исполняема ролью **anon** — любой может узнать
   баланс любого пользователя по UUID. Закрывается отдельным staging-файлом
-  `coin-balance-access-up.sql` (REWARDS-02, применение — отдельный APPROVE).
+  `coin-balance-access-up.sql` (REWARDS-02/03, применение — отдельный APPROVE).
 - Исходная `get_resident_rating_web` из `sql/web-app-resident.sql` содержит
   обращение к CTE `ranked` вне её оператора — вероятна ошибка выполнения на
   проде при реальном вызове. Новая версия в `up.sql` это исправляет
   (один оператор); `down.sql` восстанавливает исправленную leaderboard-only
   версию. Требует проверки при приёмке.
+
+## Структурная сверка prod RPC (REWARDS-03, read-only, 2026-11-30)
+
+Метод: POST на `/rest/v1/rpc/<fn>` с anon-ключом и невалидными/null-аргументами
+(пишущие функции не исполнялись); сверялись существование, имена параметров и
+grant-поверхность. Тела функций недоступны (OpenAPI требует service_role) —
+содержимое тел **UNKNOWN**. Логи: `/tmp/prod-rpc-probe.txt`, `/tmp/prod-rpc-probe2.txt`.
+
+| RPC (базовая линия) | Результат пробы | Статус |
+|---|---|---|
+| `founder_confirm_attendance(p_schedule_id, p_marks)` | 42501 anon | CONFIRMED сигнатура |
+| `founder_get_event_attendance(p_schedule_id)` | 42501 anon | CONFIRMED |
+| `founder_set_event_kind(p_schedule_id, p_club_kind, p_week_anchor)` | 42501 anon | CONFIRMED |
+| `request_attendance_web(p_schedule_id)` | 42501 anon | CONFIRMED |
+| `get_resident_checkins_web(p_weeks)` | 42501 anon | CONFIRMED |
+| `get_resident_rating_web()` | 42501 anon | CONFIRMED |
+| `get_rating_web()` | 42501 anon | CONFIRMED |
+| `get_user_coin_balance(p_user_id)` | HTTP 200 для anon (вернул 0 для фиктивного uuid) | CONFIRMED — **anon-доступ открыт, риск активен** |
+| `award_coins_by_rule(p_user_id, p_rule_code)` | 42501 anon | CONFIRMED |
+| `admin_adjust_coins(p_user_id, p_amount, p_reason)` | P0001 — функция исполнилась у anon, внутренний guard `is_admin` сработал | CONFLICT: EXECUTE у PUBLIC не отозван, защита только внутренняя |
+| `club_recurring_series_preview(7 параметров базовой линии)` | 42501 anon | CONFIRMED |
+| `club_recurring_series_save(9 параметров базовой линии)` | 42501 anon | CONFIRMED |
+| `founder_cancel_event_web(p_schedule_id)` | PGRST202 | CONFIRMED отсутствует (staging не применён — ожидаемо) |
+| `get_resident_rewards_web()` | PGRST202 | CONFIRMED отсутствует (ожидаемо) |
+
+Расхождение: `admin_adjust_coins` исполняема PUBLIC (тело само защищается
+`is_admin`, но REVOKE не выполнен) — зафиксировано как наблюдение grant-дрейфа;
+не менялось, отдельное решение владельца.
 
 ## Проверки (локальный синтетический стенд)
 
@@ -124,11 +160,15 @@
   отметку посещения без наград и коинов.
 - T17: отмена события с регистрацией и события с платной бронью —
   деактивация, связи сохранены.
-- T18: после `coin-balance-access-up` anon получает 42501 на
-  `get_user_coin_balance`; authenticated и service_role сохраняют доступ.
-- Откат: `down.sql` при непустом реестре отказывает исключением; после
-  `down-compensate.sql` + ручной очистки реестра откат применяется;
-  восстановленная `get_resident_rating_web` работает.
+- T18a–e: после `coin-balance-access-up` anon получает 42501 на
+  `get_user_coin_balance`; владелец читает свой баланс; обычный authenticated
+  НЕ читает чужой (отказ 42501 внутри функции); основатель (is_admin) и
+  service_role читают чужой баланс.
+- Откат (без TRUNCATE, REWARDS-03): `down.sql` при АКТИВНЫХ наградах отказывает
+  исключением; после `down-compensate.sql` откат применяется, таблица
+  `resident_reward_awards` сохраняется архивом истории (все записи reversed),
+  журнал `coin_transactions` нетронут; восстановленная
+  `get_resident_rating_web` работает.
 
 ## Применение — НЕ выполнено
 
@@ -137,7 +177,7 @@
    линией (`sql/resident-checkins-request/REPORT.md`, п. «Enable / rollback»).
 3. Применение только через согласованный процесс; автоприменения из
    `supabase/migrations/` нет (каталог не используется).
-4. Откат — `down-compensate.sql` → ручная очистка реестра → `down.sql`;
-   журнал коинов сохраняется.
-5. `coin-balance-access-up.sql` применяется отдельным решением (риск доступа
-   anon к балансу), совместимость подтверждена T18.
+4. Откат — `down-compensate.sql` → `down.sql` (реестр наград сохраняется
+   архивом истории, TRUNCATE не требуется); журнал коинов сохраняется.
+5. `coin-balance-access-up.sql` применяется отдельным решением (риск чтения
+   баланса anon и чужим authenticated), совместимость подтверждена T18a–e.
