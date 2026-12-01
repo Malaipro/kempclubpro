@@ -447,11 +447,16 @@ export type Database = {
         Row: {
           audience: string
           buttons: Json
+          channel: string
           created_at: string
           created_by: string | null
           file_url: string | null
           filter_snapshot: Json | null
           id: string
+          push_failed: number | null
+          push_sent: number | null
+          push_started_at: string | null
+          push_subscribed: number | null
           recipients_count: number
           sent_at: string | null
           status: string
@@ -461,11 +466,16 @@ export type Database = {
         Insert: {
           audience?: string
           buttons?: Json
+          channel?: string
           created_at?: string
           created_by?: string | null
           file_url?: string | null
           filter_snapshot?: Json | null
           id?: string
+          push_failed?: number | null
+          push_sent?: number | null
+          push_started_at?: string | null
+          push_subscribed?: number | null
           recipients_count?: number
           sent_at?: string | null
           status?: string
@@ -475,11 +485,16 @@ export type Database = {
         Update: {
           audience?: string
           buttons?: Json
+          channel?: string
           created_at?: string
           created_by?: string | null
           file_url?: string | null
           filter_snapshot?: Json | null
           id?: string
+          push_failed?: number | null
+          push_sent?: number | null
+          push_started_at?: string | null
+          push_subscribed?: number | null
           recipients_count?: number
           sent_at?: string | null
           status?: string
@@ -923,6 +938,114 @@ export type Database = {
           is_active?: boolean
           question_text?: string
           sort_order?: number
+        }
+        Relationships: []
+      }
+      club_recurring_occurrences: {
+        Row: {
+          created_at: string
+          occurrence_date: string
+          occurrence_key: string
+          original_end: string
+          original_location: string
+          original_start: string
+          original_week_anchor: string
+          schedule_id: string | null
+          series_id: string
+        }
+        Insert: {
+          created_at?: string
+          occurrence_date: string
+          occurrence_key: string
+          original_end: string
+          original_location: string
+          original_start: string
+          original_week_anchor: string
+          schedule_id?: string | null
+          series_id: string
+        }
+        Update: {
+          created_at?: string
+          occurrence_date?: string
+          occurrence_key?: string
+          original_end?: string
+          original_location?: string
+          original_start?: string
+          original_week_anchor?: string
+          schedule_id?: string | null
+          series_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_recurring_occurrences_schedule_id_fkey"
+            columns: ["schedule_id"]
+            isOneToOne: false
+            referencedRelation: "schedules"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_recurring_occurrences_series_id_fkey"
+            columns: ["series_id"]
+            isOneToOne: false
+            referencedRelation: "club_recurring_series"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      club_recurring_series: {
+        Row: {
+          club_kind: string
+          color: string | null
+          created_at: string
+          created_by: string
+          description: string | null
+          first_date: string
+          frequency: string
+          id: string
+          identity_key: string
+          local_end_time: string
+          local_start_time: string
+          location: string | null
+          normalized_location: string
+          title: string
+          until_date: string
+          updated_at: string
+        }
+        Insert: {
+          club_kind: string
+          color?: string | null
+          created_at?: string
+          created_by: string
+          description?: string | null
+          first_date: string
+          frequency: string
+          id?: string
+          identity_key: string
+          local_end_time: string
+          local_start_time: string
+          location?: string | null
+          normalized_location: string
+          title: string
+          until_date: string
+          updated_at?: string
+        }
+        Update: {
+          club_kind?: string
+          color?: string | null
+          created_at?: string
+          created_by?: string
+          description?: string | null
+          first_date?: string
+          frequency?: string
+          id?: string
+          identity_key?: string
+          local_end_time?: string
+          local_start_time?: string
+          location?: string | null
+          normalized_location?: string
+          title?: string
+          until_date?: string
+          updated_at?: string
         }
         Relationships: []
       }
@@ -2851,6 +2974,39 @@ export type Database = {
           },
         ]
       }
+      path_game_access: {
+        Row: {
+          created_at: string
+          requested_at: string
+          review_note: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          requested_at?: string
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          requested_at?: string
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       platform_documents: {
         Row: {
           content: string | null
@@ -4709,6 +4865,21 @@ export type Database = {
           user_id: string
         }[]
       }
+      admin_list_path_game_access_requests: {
+        Args: never
+        Returns: {
+          access_requested_at: string
+          access_reviewed_at: string
+          access_reviewed_by: string
+          access_status: string
+          access_user_id: string
+          display_name: string
+        }[]
+      }
+      admin_review_path_game_access: {
+        Args: { p_review_note?: string; p_status: string; p_user_id: string }
+        Returns: Json
+      }
       admin_set_approval: {
         Args: { p_approved: boolean; p_user_id: string }
         Returns: undefined
@@ -4768,6 +4939,68 @@ export type Database = {
       }
       cleanup_expired_sessions: { Args: never; Returns: undefined }
       cleanup_old_audit_logs: { Args: never; Returns: undefined }
+      club_recurring_can_manage: {
+        Args: { p_user_id: string }
+        Returns: boolean
+      }
+      club_recurring_clean_location: {
+        Args: { p_location: string }
+        Returns: string
+      }
+      club_recurring_normalize_location: {
+        Args: { p_location: string }
+        Returns: string
+      }
+      club_recurring_occurrence_key: {
+        Args: {
+          p_end: string
+          p_kind: string
+          p_location: string
+          p_start: string
+        }
+        Returns: string
+      }
+      club_recurring_plan_dates: {
+        Args: {
+          p_first_date: string
+          p_frequency: string
+          p_until_date: string
+        }
+        Returns: {
+          occurrence_date: string
+          skipped_month: string
+        }[]
+      }
+      club_recurring_series_preview: {
+        Args: {
+          p_end_time: string
+          p_frequency: string
+          p_location: string
+          p_start_date: string
+          p_start_time: string
+          p_title: string
+          p_until_date: string
+        }
+        Returns: Json
+      }
+      club_recurring_series_save: {
+        Args: {
+          p_color: string
+          p_description: string
+          p_end_time: string
+          p_frequency: string
+          p_location: string
+          p_start_date: string
+          p_start_time: string
+          p_title: string
+          p_until_date: string
+        }
+        Returns: Json
+      }
+      club_recurring_training_kind: {
+        Args: { p_title: string }
+        Returns: string
+      }
       club_week_start: {
         Args: { p_anchor: string; p_start: string }
         Returns: string
@@ -4876,6 +5109,7 @@ export type Database = {
           payload: Json
         }[]
       }
+      get_path_game_access_state: { Args: never; Returns: Json }
       get_profile_for_user: { Args: { p_telegram_id: string }; Returns: Json }
       get_profile_web: { Args: never; Returns: Json }
       get_public_rating_breakdown: {
@@ -5085,6 +5319,7 @@ export type Database = {
       }
       register_for_event_web: { Args: { p_schedule_id: string }; Returns: Json }
       request_attendance_web: { Args: { p_schedule_id: string }; Returns: Json }
+      request_path_game_access: { Args: never; Returns: Json }
       review_homework_submission: {
         Args: {
           p_admin_comment?: string

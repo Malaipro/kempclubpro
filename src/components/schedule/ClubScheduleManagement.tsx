@@ -27,8 +27,11 @@ import {
   clubRecurrencePlan,
   clubTrainingKind,
   parseClubRecurrencePreview,
+  recurrencePlan,
   type ClubRecurrenceFrequency,
+  type ClubRecurrencePlan,
   type ClubRecurrencePreview,
+  type ClubSchedulePreviewApi,
 } from './clubRecurrence';
 import { PAID_BOOKINGS_ENABLED, emptyPaidSettings, eventSaveRoute, validatePaidSettings, type PaidLoadState, type PaidSettingsInput } from '@/components/web-app/paidBooking';
 
@@ -95,8 +98,10 @@ const emptyForm = {
   mastermind_group_id: '',
 };
 
-export const ClubScheduleManagement: React.FC = () => {
+export const ClubScheduleManagement: React.FC<{ previewApi?: ClubSchedulePreviewApi }> = ({ previewApi }) => {
+  const local = import.meta.env.DEV ? previewApi : undefined;
   const savingLock = useRef(false);
+  const saveKey = useRef(crypto.randomUUID());
   const [scheduleItems, setScheduleItems] = useState<ScheduleItem[]>([]);
   const [trainers, setTrainers] = useState<Trainer[]>([]);
   const [mastermindGroups, setMastermindGroups] = useState<MastermindGroup[]>([]);
@@ -113,6 +118,8 @@ export const ClubScheduleManagement: React.FC = () => {
   const [paidSettings, setPaidSettings] = useState<PaidSettingsInput>(emptyPaidSettings);
   const [paidLoad, setPaidLoad] = useState<PaidLoadState>('ready');
   const [wasPaid, setWasPaid] = useState(false);
+  const paidEnabled = !!local || PAID_BOOKINGS_ENABLED;
+  const saveRoute = eventSaveRoute(paidEnabled, paidSettings.mode, wasPaid, paidLoad);
   const [recurring, setRecurring] = useState(false);
   const [recurrenceFrequency, setRecurrenceFrequency] = useState<ClubRecurrenceFrequency>('weekly');
   const [recurrenceUntil, setRecurrenceUntil] = useState('');
@@ -120,7 +127,6 @@ export const ClubScheduleManagement: React.FC = () => {
   const [recurrencePreviewLoading, setRecurrencePreviewLoading] = useState(false);
   const [recurrencePreviewError, setRecurrencePreviewError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const saveRoute = eventSaveRoute(PAID_BOOKINGS_ENABLED, paidSettings.mode, wasPaid, paidLoad);
   const { toast } = useToast();
   const firstDate = formData.date ? format(formData.date, 'yyyy-MM-dd') : '';
   const recurrenceAllowed = !editingId && paidSettings.mode === 'free' && clubTrainingKind(formData.activity) !== null;
@@ -139,14 +145,13 @@ export const ClubScheduleManagement: React.FC = () => {
   }), [formData.activity, formData.end_time, formData.location, formData.start_time, firstDate, recurrenceFrequency, recurrenceUntil]);
 
   useEffect(() => {
-    fetchTrainers();
+    if (!local) { fetchTrainers(); fetchMastermindGroups(); }
     fetchSchedules();
-    fetchMastermindGroups();
   }, []);
 
   useEffect(() => {
     let cancelled = false;
-    if (!recurring || !recurrenceAllowed || localRecurrencePlan.error || localRecurrencePlan.dates.length === 0) {
+    if (local || !recurring || !recurrenceAllowed || localRecurrencePlan.error || localRecurrencePlan.dates.length === 0) {
       setRecurrencePreview(null);
       setRecurrencePreviewLoading(false);
       setRecurrencePreviewError(null);
@@ -190,6 +195,10 @@ export const ClubScheduleManagement: React.FC = () => {
   };
 
   const fetchSchedules = async () => {
+    if (local) {
+      setScheduleItems(local.list().filter(e => e.is_active).map(e => ({ id: e.id, date: formatMskDate(e.start_time), dayOfWeek: mskDayOfWeek(e.start_time), time: `${formatMskTime(e.start_time)}-${formatMskTime(e.end_time)}`, activity: e.title, instructor: '-', location: e.location ?? '-', theme: (e.description ?? '').split('|||')[0], participants_count: 0 })));
+      return;
+    }
     
     try {
       const { data, error } = await supabase
@@ -289,7 +298,7 @@ export const ClubScheduleManagement: React.FC = () => {
     }
 
     const toISO = (date: Date, time: string) => mskToUtcISO(date, time);
-    const paidCheck = PAID_BOOKINGS_ENABLED ? validatePaidSettings(paidSettings) : null;
+    const paidCheck = paidEnabled ? validatePaidSettings(paidSettings) : null;
     if (paidCheck && 'error' in paidCheck) {
       toast({ title: 'Ошибка', description: paidCheck.error, variant: 'destructive' });
       return;
@@ -299,7 +308,8 @@ export const ClubScheduleManagement: React.FC = () => {
       return;
     }
 
-    if (recurring && (!recurrenceAllowed || localRecurrencePlan.error || !recurrencePreview || recurrencePreviewLoading || recurrencePreviewError)) {
+    if (recurring && local && (plan.error || !plan.dates.length)) { toast({ title: 'Ошибка', description: plan.error ?? 'Нет дат', variant: 'destructive' }); return; }
+    if (recurring && !local && (!recurrenceAllowed || localRecurrencePlan.error || !recurrencePreview || recurrencePreviewLoading || recurrencePreviewError)) {
       toast({
         title: 'Не удалось сохранить серию',
         description: localRecurrencePlan.error || recurrencePreviewError || 'Дождитесь сверки с календарём',
@@ -321,7 +331,13 @@ export const ClubScheduleManagement: React.FC = () => {
           ? formData.mastermind_group_id
           : null;
 
-      if (recurring) {
+      if (local) {
+        const single = recurrencePlan(format(formData.date, 'yyyy-MM-dd'), format(formData.date, 'yyyy-MM-dd'), 'weekly', formData.start_time, formData.end_time, formData.activity, local.list());
+        if (single.error) throw new Error(single.error);
+        local.save({ id: editingId, title: formData.activity, description: combinedDescription, location: formData.location || null,
+          occurrences: recurring ? plan.dates : single.dates, paid: paidSettings, key: saveKey.current });
+        toast({ title: 'Сохранено', description: 'Тестовый календарь обновлён' });
+      } else if (recurring) {
         const { data, error } = await recurrenceRpc('club_recurring_series_save', {
           ...recurrenceArgs,
           p_description: combinedDescription,
@@ -411,6 +427,22 @@ export const ClubScheduleManagement: React.FC = () => {
     }
   };
 
+  const plan = recurrencePlan(firstDate, recurrenceUntil, recurrenceFrequency, formData.start_time, formData.end_time, formData.activity, local?.list() ?? []);
+  const fixturePlan: ClubRecurrencePlan = {
+    dates: plan.dates.map(d => ({ date: d.date, start: d.start, end: d.end, week: d.week, status: d.exists ? 'existing' : 'new', schedule_id: null })),
+    skipped: plan.skipped,
+    error: plan.error,
+  };
+  const fixturePreview: ClubRecurrencePreview = {
+    ok: true,
+    total: plan.dates.length,
+    existing: plan.dates.filter(d => d.exists).length,
+    occupied: 0,
+    create: plan.dates.filter(d => !d.exists).length,
+    occurrences: fixturePlan.dates,
+    skipped: plan.skipped,
+  };
+
   const handleEdit = (item: ScheduleItem) => {
     const [startTime, endTime] = item.time.split('-');
     const [day, month, year] = item.date.split('.');
@@ -433,7 +465,10 @@ export const ClubScheduleManagement: React.FC = () => {
     });
     setPaidSettings(emptyPaidSettings);
     setWasPaid(false);
-    if (PAID_BOOKINGS_ENABLED) {
+    if (local) {
+      const event = local.list().find(e => e.id === item.id);
+      setPaidSettings(event?.paid ?? emptyPaidSettings); setWasPaid(event?.booking_mode === 'paid'); setPaidLoad('ready');
+    } else if (PAID_BOOKINGS_ENABLED) {
       setPaidLoad('loading');
       void (supabase.from('schedules') as unknown as { select: (c: string) => { eq: (k: string, v: string) => { maybeSingle: () => Promise<{ data: Record<string, unknown> | null; error?: unknown }> } } })
         .select('booking_mode,price_total_rub,prepay_rub,max_participants,payment_window_minutes,cancellation_terms,payment_qr_url,payment_link')
@@ -453,20 +488,27 @@ export const ClubScheduleManagement: React.FC = () => {
   const handleDelete = async (id: string) => {
     if (!confirm('Вы уверены, что хотите удалить это мероприятие?')) return;
 
+    if (local) { local.cancel(id); await fetchSchedules(); return; }
     try {
-      const { error } = await supabase
-        .from('schedules')
-        .delete()
-        .eq('id', id);
-
-      if (error) throw error;
-      toast({ title: 'Успех', description: 'Мероприятие удалено' });
+      // Безопасная отмена: событие с историей посещений/броней деактивируется
+      // (is_active=false, история и награды сохраняются), без истории — удаляется.
+      const { data, error } = await recurrenceRpc('founder_cancel_event_web', { p_schedule_id: id });
+      const res = data as { ok?: boolean; action?: string; error?: string } | null;
+      if (error || !res?.ok) throw new Error(error?.message ?? res?.error ?? 'error');
+      toast({
+        title: 'Успех',
+        description: res.action === 'deactivated'
+          ? 'Мероприятие отменено, история посещений сохранена'
+          : 'Мероприятие удалено',
+      });
       await fetchSchedules();
     } catch (err) {
-      console.error('Error deleting schedule:', err);
+      // Прямого удаления нет намеренно: при недоступности серверной функции
+      // событие сохраняется, чтобы не потерять историю посещений и броней.
+      console.error('Error cancelling schedule:', err);
       toast({
         title: 'Ошибка',
-        description: 'Не удалось удалить мероприятие',
+        description: 'Отмена недоступна: серверная функция не установлена. Мероприятие сохранено.',
         variant: 'destructive',
       });
     }
@@ -518,6 +560,7 @@ export const ClubScheduleManagement: React.FC = () => {
   };
 
   const handleViewParticipants = async (scheduleId: string) => {
+    if (local) { setParticipants([]); return; }
     setViewingParticipants(scheduleId);
     setProfileSearch('');
     setProfileResults([]);
@@ -657,7 +700,7 @@ export const ClubScheduleManagement: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2">
             <UsersIcon className="w-6 h-6 text-green-600" />
@@ -666,12 +709,13 @@ export const ClubScheduleManagement: React.FC = () => {
           <p className="text-muted-foreground">Управление расписанием клубных мероприятий</p>
         </div>
         <div className="flex gap-2">
-          <Button onClick={handleSubscribeCalendar} variant="outline" size="sm">
+          {!local && <Button onClick={handleSubscribeCalendar} variant="outline" size="sm">
             <CalendarPlus className="w-4 h-4 mr-2" />
             Подписка на календарь
-          </Button>
+          </Button>}
           <Dialog open={dialogOpen} onOpenChange={(open) => {
             setDialogOpen(open);
+            if (open && !editingId) saveKey.current = crypto.randomUUID();
             if (!open) {
               setEditingId(null);
               setFormData(emptyForm);
@@ -685,28 +729,28 @@ export const ClubScheduleManagement: React.FC = () => {
             }
           }}>
             <DialogTrigger asChild>
-              <Button className="bg-green-600 hover:bg-green-700 text-white">
+              <Button>
                 <Plus className="w-4 h-4 mr-2" />
                 Добавить мероприятие
               </Button>
             </DialogTrigger>
             
-            <DialogContent className="max-w-2xl bg-gray-900 border-gray-700 max-h-[90vh] overflow-y-auto">
+            <DialogContent className={cn("max-w-2xl bg-background text-foreground border-border max-h-[90vh] overflow-y-auto", local && "web-app-theme app-glass-dialog")}>
               <DialogHeader>
-                <DialogTitle className="text-white">
+                <DialogTitle className="text-foreground">
                   {editingId ? 'Редактировать мероприятие' : 'Добавить мероприятие'}
                 </DialogTitle>
               </DialogHeader>
               
               <form onSubmit={handleAddEvent} className="space-y-4">
                 <div>
-                  <Label className="text-white">Дата мероприятия *</Label>
-                  <Popover>
+                  <Label className="text-foreground">Дата мероприятия *</Label>
+                  {local ? <Input aria-label="Дата мероприятия" type="date" value={firstDate} onChange={e => { const [y,m,d] = e.target.value.split('-').map(Number); setFormData(prev => ({ ...prev, date: y && m && d ? new Date(y,m-1,d) : undefined })); }} /> : <Popover>
                     <PopoverTrigger asChild>
                       <Button
                         variant="outline"
                         className={cn(
-                          "w-full justify-start text-left font-normal bg-white text-black hover:bg-gray-50",
+                          "w-full justify-start text-left font-normal bg-background text-foreground",
                           !formData.date && "text-muted-foreground"
                         )}
                       >
@@ -723,41 +767,41 @@ export const ClubScheduleManagement: React.FC = () => {
                         className="bg-white pointer-events-auto"
                       />
                     </PopoverContent>
-                  </Popover>
+                  </Popover>}
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <Label className="text-white">Время начала</Label>
+                    <Label className="text-foreground">Время начала</Label>
                     <Input
                       type="time"
                       value={formData.start_time}
                       onChange={(e) => setFormData(prev => ({ ...prev, start_time: e.target.value }))}
-                      className="bg-white text-black"
+                      className="bg-background text-foreground"
                     />
                   </div>
                   <div>
-                    <Label className="text-white">Время окончания</Label>
+                    <Label className="text-foreground">Время окончания</Label>
                     <Input
                       type="time"
                       value={formData.end_time}
                       onChange={(e) => setFormData(prev => ({ ...prev, end_time: e.target.value }))}
-                      className="bg-white text-black"
+                      className="bg-background text-foreground"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <Label className="text-white">Мероприятие *</Label>
+                  <Label className="text-foreground">Мероприятие *</Label>
                   <Select value={formData.activity} onValueChange={(value) => {
                     setFormData(prev => ({ ...prev, activity: value }));
                     if (!clubTrainingKind(value)) setRecurring(false);
                   }}>
-                    <SelectTrigger className="bg-white text-black">
+                    <SelectTrigger className="bg-background text-foreground">
                       <SelectValue placeholder="Выберите тип мероприятия" />
                     </SelectTrigger>
-                    <SelectContent className="bg-white border-gray-300 shadow-lg z-50">
-                      <SelectItem value="BJJ">BJJ</SelectItem>
+                    <SelectContent className="bg-popover text-popover-foreground border-border shadow-lg z-50">
+                      <SelectItem value="BJJ">БЖЖ</SelectItem>
                       <SelectItem value="Кикбоксинг">Кикбоксинг</SelectItem>
                       <SelectItem value="ОФП">ОФП</SelectItem>
                       <SelectItem value="Встреча клуба">Встреча клуба</SelectItem>
@@ -775,15 +819,15 @@ export const ClubScheduleManagement: React.FC = () => {
 
                 {formData.activity === MASTERMIND_ACTIVITY && (
                   <div>
-                    <Label className="text-white">Группа мастермайнда</Label>
+                    <Label className="text-foreground">Группа мастермайнда</Label>
                     <Select
                       value={formData.mastermind_group_id}
                       onValueChange={(value) => setFormData(prev => ({ ...prev, mastermind_group_id: value }))}
                     >
-                      <SelectTrigger className="bg-white text-black">
+                      <SelectTrigger className="bg-background text-foreground">
                         <SelectValue placeholder="Выберите группу" />
                       </SelectTrigger>
-                      <SelectContent className="bg-white border-gray-300 shadow-lg z-50">
+                      <SelectContent className="bg-popover text-popover-foreground border-border shadow-lg z-50">
                         {mastermindGroups.map(group => (
                           <SelectItem key={group.id} value={group.id}>{group.name}</SelectItem>
                         ))}
@@ -796,17 +840,17 @@ export const ClubScheduleManagement: React.FC = () => {
                 )}
 
                 <div>
-                  <Label className="text-white">Тема мероприятия</Label>
+                  <Label className="text-foreground">Тема мероприятия</Label>
                   <Input
                     value={formData.theme}
                     onChange={(e) => setFormData(prev => ({ ...prev, theme: e.target.value }))}
                     placeholder="Краткая тема мероприятия"
-                    className="bg-white text-black"
+                    className="bg-background text-foreground"
                   />
                 </div>
 
                 <div>
-                  <Label className="text-white">Описание мероприятия</Label>
+                  <Label className="text-foreground">Описание мероприятия</Label>
                   <Textarea
                     value={formData.description}
                     onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
@@ -816,25 +860,25 @@ export const ClubScheduleManagement: React.FC = () => {
                 </div>
 
                 <div>
-                  <Label className="text-white">Место проведения</Label>
+                  <Label className="text-foreground">Место проведения</Label>
                   <Input
                     value={formData.location}
                     onChange={(e) => setFormData(prev => ({ ...prev, location: e.target.value }))}
                     placeholder="Укажите место"
-                    className="bg-white text-black"
+                    className="bg-background text-foreground"
                   />
                 </div>
 
                 <div>
-                  <Label className="text-white">Цвет мероприятия</Label>
+                  <Label className="text-foreground">Цвет мероприятия</Label>
                   <Select value={formData.color} onValueChange={(value) => setFormData(prev => ({ ...prev, color: value }))}>
-                    <SelectTrigger className="bg-white text-black">
+                    <SelectTrigger className="bg-background text-foreground">
                       <div className="flex items-center gap-2">
                         <div className="w-4 h-4 rounded" style={{ backgroundColor: formData.color }}></div>
                         <SelectValue placeholder="Выберите цвет" />
                       </div>
                     </SelectTrigger>
-                    <SelectContent className="bg-white border-gray-300 shadow-lg z-50">
+                    <SelectContent className="bg-popover text-popover-foreground border-border shadow-lg z-50">
                       <SelectItem value="#6366f1">
                         <div className="flex items-center gap-2">
                           <div className="w-4 h-4 rounded bg-[#6366f1]"></div>
@@ -887,12 +931,12 @@ export const ClubScheduleManagement: React.FC = () => {
                   </Select>
                 </div>
 
-                {PAID_BOOKINGS_ENABLED && <PaidEventSettingsFields value={paidSettings} onChange={(value) => {
+                {paidEnabled && <PaidEventSettingsFields value={paidSettings} onChange={(value) => {
                   setPaidSettings(value);
                   if (value.mode === 'paid') setRecurring(false);
                 }} />}
 
-                {!editingId && paidSettings.mode === 'free' && clubTrainingKind(formData.activity) && (
+                {!editingId && (local || (paidSettings.mode === 'free' && clubTrainingKind(formData.activity))) && (
                   <ClubRecurrenceFields
                     enabled={recurring}
                     onEnabled={(value) => {
@@ -903,10 +947,10 @@ export const ClubScheduleManagement: React.FC = () => {
                     onFrequency={setRecurrenceFrequency}
                     until={recurrenceUntil}
                     onUntil={setRecurrenceUntil}
-                    localPlan={localRecurrencePlan}
-                    preview={recurrencePreview}
-                    loading={recurrencePreviewLoading}
-                    serverError={recurrencePreviewError}
+                    localPlan={local ? fixturePlan : localRecurrencePlan}
+                    preview={local ? fixturePreview : recurrencePreview}
+                    loading={local ? false : recurrencePreviewLoading}
+                    serverError={local ? null : recurrencePreviewError}
                   />
                 )}
 
@@ -923,8 +967,7 @@ export const ClubScheduleManagement: React.FC = () => {
                   </Button>
                   <Button
                     type="submit"
-                    disabled={saving || saveRoute === 'blocked' || (recurring && (recurrencePreviewLoading || !recurrencePreview || !!recurrencePreviewError || !!localRecurrencePlan.error))}
-                    className="bg-green-600 hover:bg-green-700"
+                    disabled={saving || saveRoute === 'blocked' || (recurring && (local ? !!plan.error : (recurrencePreviewLoading || !recurrencePreview || !!recurrencePreviewError || !!localRecurrencePlan.error)))}
                   >
                     {saving ? 'Сохраняем…' : editingId ? 'Сохранить' : 'Добавить'}
                   </Button>
@@ -935,7 +978,12 @@ export const ClubScheduleManagement: React.FC = () => {
         </div>
       </div>
 
-      <Card>
+      {local ? <section aria-label="Тестовый календарь" className="divide-y divide-border border-y border-border">
+        {scheduleItems.map(item => <div key={item.id} data-testid="club-session" className="flex items-center justify-between gap-3 py-4">
+          <div className="min-w-0"><h2 className="font-semibold">{item.activity === 'BJJ' ? 'БЖЖ' : item.activity}</h2><p className="text-sm">{item.date} · {item.time} МСК</p><p className="text-xs text-muted-foreground">{item.location} · {local.list().find(e => e.id === item.id)?.club_kind ? 'Клубная тренировка' : 'Отдельное мероприятие'}</p></div>
+          <div className="flex shrink-0 gap-1"><Button size="icon" variant="ghost" aria-label={`Редактировать ${item.activity} ${item.date}`} onClick={() => handleEdit(item)}><Edit className="h-4 w-4" /></Button><Button size="icon" variant="ghost" aria-label={`Отменить ${item.activity} ${item.date}`} onClick={() => handleDelete(item.id)}><Trash2 className="h-4 w-4" /></Button></div>
+        </div>)}
+      </section> : <Card>
         <CardContent className="p-0">
           <div className="overflow-x-auto">
             <Table>
@@ -983,7 +1031,7 @@ export const ClubScheduleManagement: React.FC = () => {
                       {item.theme || '-'}
                     </TableCell>
                     <TableCell>
-                      <Sheet open={viewingParticipants === item.id} onOpenChange={(open) => !open && setViewingParticipants(null)}>
+                      {!local && <Sheet open={viewingParticipants === item.id} onOpenChange={(open) => !open && setViewingParticipants(null)}>
                         <SheetTrigger asChild>
                           <Button
                             variant="outline"
@@ -1093,13 +1141,14 @@ export const ClubScheduleManagement: React.FC = () => {
                             )}
                           </div>
                         </SheetContent>
-                      </Sheet>
+                      </Sheet>}
                     </TableCell>
                     <TableCell>
                       <div className="flex gap-2">
                         <Button
                           variant="ghost"
                           size="sm"
+                          aria-label={`Редактировать ${item.activity} ${item.date}`}
                           onClick={() => handleEdit(item)}
                         >
                           <Edit className="w-4 h-4" />
@@ -1107,6 +1156,7 @@ export const ClubScheduleManagement: React.FC = () => {
                         <Button
                           variant="ghost"
                           size="sm"
+                          aria-label={`Отменить ${item.activity} ${item.date}`}
                           onClick={() => handleDelete(item.id)}
                           className="text-destructive hover:text-destructive"
                         >
@@ -1120,7 +1170,7 @@ export const ClubScheduleManagement: React.FC = () => {
             </Table>
           </div>
         </CardContent>
-      </Card>
+      </Card>}
 
       {/* Details Dialog */}
       <Dialog open={!!viewingDetails} onOpenChange={(open) => !open && setViewingDetails(null)}>
@@ -1147,7 +1197,7 @@ export const ClubScheduleManagement: React.FC = () => {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <h3 className="text-sm font-medium text-gray-400 mb-1">Дата</h3>
-                  <p className="text-white">{viewingDetails.date}, {viewingDetails.dayOfWeek}</p>
+                  <p className="text-foreground">{viewingDetails.date}, {viewingDetails.dayOfWeek}</p>
                 </div>
                 <div>
                   <h3 className="text-sm font-medium text-gray-400 mb-1">Время</h3>
@@ -1157,7 +1207,7 @@ export const ClubScheduleManagement: React.FC = () => {
 
               <div>
                 <h3 className="text-sm font-medium text-gray-400 mb-1">Место проведения</h3>
-                <p className="text-white">{viewingDetails.location}</p>
+                <p className="text-foreground">{viewingDetails.location}</p>
               </div>
 
               {viewingDetails.theme && (
@@ -1176,7 +1226,7 @@ export const ClubScheduleManagement: React.FC = () => {
 
               <div>
                 <h3 className="text-sm font-medium text-gray-400 mb-1">Участники</h3>
-                <p className="text-white">{viewingDetails.participants_count || 0} человек записано</p>
+                <p className="text-foreground">{viewingDetails.participants_count || 0} человек записано</p>
               </div>
             </div>
           )}
