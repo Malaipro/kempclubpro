@@ -48,11 +48,11 @@ export function ClubRecurrenceFields({
   const create = preview?.create ?? localPlan.dates.length;
 
   return (
-    <section className="space-y-3 border-t border-gray-700 pt-4 text-white">
+    <section className="space-y-3 border-t border-border pt-4 text-foreground">
       <div className="flex items-center justify-between gap-4">
         <div className="space-y-1">
           <Label htmlFor="club-recurring">Повторяющееся событие</Label>
-          <p className="text-xs text-gray-400">Только для бесплатных клубных тренировок</p>
+          <p className="text-xs text-muted-foreground">Только для бесплатных клубных тренировок</p>
         </div>
         <Switch id="club-recurring" checked={enabled} onCheckedChange={onEnabled} />
       </div>
@@ -63,7 +63,7 @@ export function ClubRecurrenceFields({
             <div className="space-y-1">
               <Label htmlFor="club-recurring-frequency">Как часто</Label>
               <Select value={frequency} onValueChange={(value) => onFrequency(value as ClubRecurrenceFrequency)}>
-                <SelectTrigger id="club-recurring-frequency" className="bg-white text-black"><SelectValue /></SelectTrigger>
+                <SelectTrigger id="club-recurring-frequency" className="bg-background text-foreground"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="weekly">Каждую неделю</SelectItem>
                   <SelectItem value="monthly">Каждый месяц</SelectItem>
@@ -72,32 +72,32 @@ export function ClubRecurrenceFields({
             </div>
             <div className="space-y-1">
               <Label htmlFor="club-recurring-until">Повторять до включительно</Label>
-              <Input id="club-recurring-until" type="date" value={until} onChange={(event) => onUntil(event.target.value)} className="bg-white text-black" />
+              <Input id="club-recurring-until" type="date" value={until} onChange={(event) => onUntil(event.target.value)} className="bg-background text-foreground" />
             </div>
           </div>
 
           <div aria-label="Предпросмотр серии" className="space-y-2 text-sm">
             {localPlan.error ? (
-              <p className="text-red-300">{localPlan.error}</p>
+              <p className="text-destructive">{localPlan.error}</p>
             ) : serverError ? (
-              <p className="text-red-300">{serverError}</p>
+              <p className="text-destructive">{serverError}</p>
             ) : loading ? (
-              <p className="text-gray-300">Сверяем с календарём…</p>
+              <p className="text-muted-foreground">Сверяем с календарём…</p>
             ) : (
               <p className="font-semibold">
                 Всего тренировок: {occurrences.length} · Уже есть: {existing} · Будет создано: {create}
                 {occupied > 0 ? ` · Занято переносом: ${occupied}` : ''}
               </p>
             )}
-            <ul className="max-h-48 divide-y divide-gray-700 overflow-y-auto">
+            <ul className="max-h-48 divide-y divide-border overflow-y-auto">
               {occurrences.map((occurrence) => (
                 <li key={occurrence.date} className="flex flex-wrap justify-between gap-2 py-2">
                   <span>{occurrence.date.split('-').reverse().join('.')} · {new Date(occurrence.start).toLocaleTimeString('ru-RU', { timeZone: 'Europe/Moscow', hour: '2-digit', minute: '2-digit' })} МСК</span>
-                  <span className="text-gray-400">{statusLabel[occurrence.status]}</span>
+                  <span className="text-muted-foreground">{statusLabel[occurrence.status]}</span>
                 </li>
               ))}
             </ul>
-            {skipped.map((month) => <p key={month} className="text-gray-400">{skippedLabel(month)} — такого числа нет, месяц пропущен</p>)}
+            {skipped.map((month) => <p key={month} className="text-muted-foreground">{skippedLabel(month)} — такого числа нет, месяц пропущен</p>)}
           </div>
         </>
       )}

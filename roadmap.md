@@ -1,5 +1,12 @@
 # Tasks
 
+- [x] Implement approved broadcast push in KEMP: audience targeting, existing VAPID secrets, history counts, event deep links; authenticated fixed-account provider test accepted 1/1. No publication or Telegram changes.
+- [x] Show event theme (or «Без темы») and Moscow time in the broadcast event selector, verified in the authenticated admin UI.
+- [x] Text push displayed on Dmitriy 116 iPhone after WebCrypto encryption fix; broadcast push re-enabled.
+- [x] Apply the same encryption fix to mastermind-push (user approved).
+
+- [x] Add and verify recurring club sessions in isolated Preview: existing occurrence + three new, retry deduplication, monthly day 31, attendance without booking, moved-week preservation, and single paid event. Persistent server recurrence is not activated in this Preview-only phase.
+
 - [x] Verify resident → founder → resident attendance flow using a shared in-memory store on the existing checkins Preview.
 
 - [x] Add a local-only resident Home goal Preview with three mobile states, reward selection/change/removal, and verify no purchases or coin deductions.
@@ -30,3 +37,5 @@
 - [x] Apply the agreed isolated dark palette to both /app chats.
 - [x] Verify both chats visually with isolated messages and check that Chat is absent from navigation.
 - [ ] Verify the real signed-in Home-to-Chat flow — blocked: authenticated end-to-end checks are unavailable for external unmanaged Supabase.
+- [x] Standard participant reminders → app only (push + bell read/unread); broadcasts → admin chooses Telegram or app per broadcast.
+- [ ] Verify the bell shows unread counts for the real signed-in participant and that reminders/summaries arrive in app — blocked: authenticated end-to-end checks unavailable; journal reminders and weekly summaries have not run for real yet.
