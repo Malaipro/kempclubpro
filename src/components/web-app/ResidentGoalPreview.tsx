@@ -26,7 +26,7 @@ export default function ResidentGoalPreview() {
       <WebHomeView data={{ found: true, status: 'club_resident', approved: true, coins_balance: state.balance, total_points: 0,
         profile: { user_id: 'preview', display_name: 'Дмитрий', first_name: null, last_name: null, avatar_url: null, telegram: null, approved: true, referral_code: null } }}
         onProfile={() => {}} onCoins={() => setShop(true)} onPoints={() => {}}
-        goalSlot={<ResidentGoalCard balance={state.balance} reward={state.reward} onSelect={reward => setState(previous => selectGoal(previous, reward))} onShop={() => setShop(true)} />}
+        goalSlot={<ResidentGoalCard balance={state.balance} reward={state.reward} catalog={previewRewards} preview onSelect={reward => setState(previous => selectGoal(previous, reward))} onShop={() => setShop(true)} />}
         tiles={<><WebHomeTile section="activities" icon={<Activity />} label="Отметки" onClick={() => { window.location.href = '/app/preview/checkins'; }} /><WebHomeTile section="shop" icon={<ShoppingBag />} label="Магазин" onClick={() => setShop(true)} /><WebHomeTile section="chat" icon={<MessageCircle />} label="Чат" onClick={() => {}} /></>} />
     </div>
     <nav aria-label="Навигация макета" className="fixed bottom-0 left-1/2 grid w-full max-w-lg -translate-x-1/2 grid-cols-4 border-t border-border bg-background px-2 py-2">

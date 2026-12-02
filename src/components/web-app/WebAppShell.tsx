@@ -27,6 +27,7 @@ import { WebHistoryView, WebResidentRatingView } from './WebResidentViews';
 import { WebCodexView, CodexAcceptModal } from './WebCodexView';
 import { WebPushPrompt } from './WebPushControls';
 import { NotificationBell } from './NotificationBell';
+import { ResidentDashboardCards } from './ResidentDashboardCards';
 
 export type Section = TgSection | 'chat' | 'history' | 'codex';
 
@@ -71,7 +72,7 @@ const SOON_SECTIONS: Section[] = [
   'captain',
 ];
 
-const WebAppInner: React.FC = () => {
+const WebAppInner: React.FC<{ account: string }> = ({ account }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const { callApi } = useAppApi();
@@ -133,6 +134,7 @@ const WebAppInner: React.FC = () => {
 
   const status = state.data.status ?? null;
   const isResident = status === 'club_resident';
+  const residentAccount = isResident && state.data.approved === true ? account : null;
 
   return (
     <div className={`min-h-screen bg-background ${activeSection === 'home' ? 'web-home-theme text-foreground' : 'web-app-theme text-foreground'}`}>
@@ -145,6 +147,8 @@ const WebAppInner: React.FC = () => {
               onProfile={() => setActiveSection('profile')}
               onCoins={() => setActiveSection('shop')}
               onPoints={() => setActiveSection('rating')}
+              hideLegacyProgress={residentAccount !== null}
+              goalSlot={residentAccount ? <ResidentDashboardCards account={residentAccount} onNavigate={setActiveSection} /> : undefined}
               tiles={
                     (isResident ? RESIDENT_TILES : INTENSIVE_TILES).map((t) => (
                       <WebHomeTile
@@ -166,11 +170,11 @@ const WebAppInner: React.FC = () => {
           ) : activeSection === 'nutrition' ? (
             <WebNutritionView />
           ) : activeSection === 'rating' && isResident ? (
-            <WebResidentRatingView />
+            <WebResidentRatingView account={account} />
           ) : activeSection === 'schedule' ? (
-            <WebScheduleView status={status} focusEventId={focusEventId} />
+            <WebScheduleView status={status} focusEventId={focusEventId} residentAccount={residentAccount} />
           ) : activeSection === 'activities' ? (
-            isResident ? (state.data.approved === true ? <WebResidentCheckinsView /> : <p className="p-6 text-muted-foreground">Доступ к отметкам ожидает подтверждения основателя.</p>) : <WebActivitiesView />
+            isResident ? (residentAccount ? <WebResidentCheckinsView account={residentAccount} /> : <p className="p-6 text-muted-foreground">Доступ к отметкам ожидает подтверждения основателя.</p>) : <WebActivitiesView />
           ) : activeSection === 'ascetics' ? (
             <WebAsceticsView />
           ) : activeSection === 'homework' ? (
@@ -226,8 +230,8 @@ const WebAppInner: React.FC = () => {
   );
 };
 
-export const WebAppShell: React.FC = () => (
+export const WebAppShell: React.FC<{ account: string }> = ({ account }) => (
   <AppApiProvider environment="web">
-    <WebAppInner />
+    <WebAppInner account={account} />
   </AppApiProvider>
 );

@@ -2,7 +2,7 @@ export type AttendanceStatus = 'none' | 'pending' | 'confirmed' | 'absent';
 export type TrainingKind = 'training_bjj' | 'training_ofp' | 'training_kick';
 export const TRAINING_KINDS: TrainingKind[] = ['training_bjj', 'training_ofp', 'training_kick'];
 export const TRAINING_LABELS: Record<TrainingKind, string> = {
-  training_bjj: 'Пн · БЖЖ', training_ofp: 'Ср · ОФП', training_kick: 'Пт · Кикбоксинг',
+  training_bjj: 'БЖЖ', training_ofp: 'ОФП', training_kick: 'Кикбоксинг',
 };
 export const STATUS_LABELS: Record<AttendanceStatus, string> = {
   none: 'Не отмечался', pending: 'Ожидает подтверждения', confirmed: 'Подтверждено', absent: 'Не был',
@@ -36,7 +36,7 @@ export function canSelfMark(e: ResidentEvent, now: Date): boolean {
   const start = new Date(e.start_time).getTime();
   const freeTraining = e.booking_mode === 'free' && e.schedule_type === 'club'
     && e.is_active === true && isTraining(e.club_kind);
-  return (e.registered || freeTraining) && attendanceStatus(e) === 'none'
+  return e.is_active !== false && (e.registered || freeTraining) && attendanceStatus(e) === 'none'
     && start <= now.getTime() && start >= now.getTime() - 7 * 86400000;
 }
 
@@ -62,11 +62,13 @@ export function clubEventStatus(e: ResidentEvent): string {
 /** Цель недели — по конкретным плановым занятиям календаря; отсутствующее занятие не засчитывается и не снимается. */
 export function weekProgress(events: ResidentEvent[], weekStart: string): WeekProgress {
   const slots = TRAINING_KINDS.map(kind => {
-    const planned = events.filter(e => e.week_start === weekStart && e.club_kind === kind);
+    const planned = events
+      .filter(e => e.week_start === weekStart && e.club_kind === kind)
+      .sort((a, b) => Date.parse(a.start_time) - Date.parse(b.start_time));
     return { kind, planned, confirmed: planned.some(e => attendanceStatus(e) === 'confirmed') };
   });
   const done = slots.filter(s => s.confirmed).length;
-  return { week_start: weekStart, slots, done, full: done === 3, missing: slots.filter(s => !s.planned.length).map(s => s.kind) };
+  return { week_start: weekStart, slots, done, full: done === 3, missing: slots.filter(s => !s.planned.some(e => e.is_active !== false || attendanceStatus(e) === 'confirmed')).map(s => s.kind) };
 }
 
 const addDays = (iso: string, days: number) => {

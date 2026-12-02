@@ -51,7 +51,8 @@ export const WebHomeView: React.FC<{
   onPoints: () => void;
   tiles: React.ReactNode;
   goalSlot?: React.ReactNode;
-}> = ({ data, onProfile, onCoins, onPoints, tiles, goalSlot }) => {
+  hideLegacyProgress?: boolean;
+}> = ({ data, onProfile, onCoins, onPoints, tiles, goalSlot, hideLegacyProgress }) => {
   const { profile, status } = data;
   const displayName = profile?.display_name || [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || 'Участник';
   const referralCode = profile?.referral_code;
@@ -92,7 +93,7 @@ export const WebHomeView: React.FC<{
       </header>
 
       <div className="photo-home-content">
-        <div className="photo-home-stats">
+        {!hideLegacyProgress && <div className="photo-home-stats">
           <Button variant="ghost" onClick={onCoins} className="photo-glass photo-home-stat" aria-label={`Коины: ${data.coins_balance ?? 0}. Открыть магазин`}>
             <img src={coin} alt="" width={576} height={576} className="photo-stat-art" />
             <span className="photo-stat-icon"><Coins aria-hidden="true" /></span>
@@ -105,7 +106,7 @@ export const WebHomeView: React.FC<{
             <span className="photo-stat-copy"><span className="photo-stat-caption">Очки</span><span className="photo-stat-value">{data.total_points ?? 0}</span></span>
             <ChevronRight className="photo-stat-arrow" aria-hidden="true" />
           </Button>
-        </div>
+        </div>}
 
         {goalSlot}
 
@@ -116,8 +117,8 @@ export const WebHomeView: React.FC<{
 
         <div className="photo-home-tiles grid grid-cols-3 gap-2.5">{tiles}</div>
 
-        {(data.rank_position != null || (data.referrals_count ?? 0) > 0) && <div className="photo-home-secondary">
-          {data.rank_position != null && <span><Star className="h-4 w-4" /> Место в рейтинге <strong>#{data.rank_position}</strong></span>}
+        {((!hideLegacyProgress && data.rank_position != null) || (data.referrals_count ?? 0) > 0) && <div className="photo-home-secondary">
+          {!hideLegacyProgress && data.rank_position != null && <span><Star className="h-4 w-4" /> Место в рейтинге <strong>#{data.rank_position}</strong></span>}
           {(data.referrals_count ?? 0) > 0 && <span><Users className="h-4 w-4" /> Рефералы <strong>{data.referrals_count}</strong></span>}
         </div>}
         {totem?.name && <div className="photo-home-detail"><p className="photo-stat-caption">Тотем{(data.totems_count ?? 0) > 1 ? ` (${data.totems_count} всего)` : ''}</p><p className="font-semibold">{totem.name}</p>{totem.discipline && <p className="photo-stat-caption">{totem.discipline}</p>}</div>}

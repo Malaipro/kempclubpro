@@ -57,6 +57,16 @@ describe('статусы отметки', () => {
 });
 
 describe('цель недели', () => {
+  it('показывает все тренировки вида и позволяет отметить вторую при зачтённом виде', () => {
+    const first = ev(ok);
+    const second = ev({ registered: false, booking_mode: 'free', schedule_type: 'club', is_active: true,
+      start_time: '2026-11-03T16:00:00Z' });
+    const result = weekProgress([second, first], '2026-11-02');
+    assert.deepEqual(result.slots[0].planned, [first, second]);
+    assert.equal(result.done, 1);
+    assert.equal(canSelfMark(second, new Date('2026-11-09T12:00:00Z')), true);
+    assert.equal(canSelfMark({ ...second, registered: true, is_active: false }, new Date('2026-11-09T12:00:00Z')), false);
+  });
   it('три подтверждённые плановые тренировки дают 3/3', () => {
     { const p = weekProgress(fullWeek('2026-11-02'), '2026-11-02'); assert.equal(p.done, 3); assert.equal(p.full, true); }
   });

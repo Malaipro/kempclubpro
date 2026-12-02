@@ -3,6 +3,7 @@ export interface GoalReward {
   title: string;
   cost: number;
   condition?: string;
+  imageUrl?: string | null;
 }
 
 // Mock catalogue only; not linked to shop prices or purchasing APIs.
@@ -13,7 +14,7 @@ export const previewRewards: GoalReward[] = [
 ];
 
 export function goalProgress(balance: number, reward: GoalReward) {
-  return { current: Math.min(balance, reward.cost), remaining: Math.max(0, reward.cost - balance), enough: balance >= reward.cost };
+  return { current: Math.max(0, Math.min(balance, reward.cost)), remaining: Math.max(0, reward.cost - balance), enough: balance >= reward.cost };
 }
 
 export function selectGoal(state: { balance: number; reward: GoalReward | null }, reward: GoalReward | null) {

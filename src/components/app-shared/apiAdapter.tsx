@@ -61,7 +61,9 @@ async function currentUserId(): Promise<string> {
 
 const webApi: CallApi = async <T,>(action: string, payload: Record<string, unknown> = {}) => {
   const rpc = async (name: string, args?: Record<string, unknown>) => {
-    await currentUserId();
+    const userId = await currentUserId();
+    const expected = payload.expected_account;
+    if (expected && userId !== expected) throw new Error('Сеанс изменился');
     // Метод привязываем к клиенту: без этого Supabase-клиент теряет
     // внутренний контекст (`this.rest`) и падает на "undefined is not an object".
     const callRpc = supabase.rpc.bind(supabase) as unknown as (
@@ -69,6 +71,7 @@ const webApi: CallApi = async <T,>(action: string, payload: Record<string, unkno
       params?: Record<string, unknown>,
     ) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
     const { data, error } = await callRpc(name, args);
+    if (expected && (await supabase.auth.getSession()).data.session?.user.id !== expected) throw new Error('Сеанс изменился');
     if (error) throw new Error(error.message);
     const result = data as Record<string, unknown> | null;
     if (!result || typeof result !== 'object') throw new Error('Пустой ответ сервера');
@@ -216,6 +219,9 @@ const webApi: CallApi = async <T,>(action: string, payload: Record<string, unkno
     case 'get_rating': return await rpc('get_rating_web') as T;
     case 'get_resident_rating': return await rpc('get_resident_rating_web') as T;
     case 'get_resident_rewards': return await rpc('get_resident_rewards_web') as T;
+    case 'get_resident_dashboard': return await rpc('get_resident_dashboard_web') as T;
+    case 'get_resident_schedule_history': return await rpc('get_resident_schedule_history_web') as T;
+    case 'set_resident_goal': return await rpc('set_resident_goal_web', { p_reward_id: payload.reward_id ?? null }) as T;
     case 'get_intensive_history': return await rpc('get_intensive_history_web') as T;
     case 'get_profile': return await rpc('get_profile_web') as T;
     case 'update_profile': return await rpc('update_profile_web', {
