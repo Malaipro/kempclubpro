@@ -14,7 +14,7 @@ import { WebBottomNav } from './WebBottomNav';
 import { SectionErrorBoundary } from './SectionErrorBoundary';
 import { WebScheduleView } from './WebScheduleView';
 import { WebActivitiesView } from './WebActivitiesView';
-import { WebResidentCheckinsView } from './WebResidentCheckinsView';
+import { WebResidentStatisticsView } from './WebResidentStatisticsView';
 import { WebAsceticsView } from './WebAsceticsView';
 import { WebHomeworkView } from './WebHomeworkView';
 import { WebNutritionView } from './WebNutritionView';
@@ -35,7 +35,7 @@ type Tile = { section: Section; label: string; icon: React.ReactNode };
 
 const RESIDENT_TILES: Tile[] = [
   { section: 'schedule', label: 'Расписание', icon: <Calendar className="h-5 w-5" /> },
-  { section: 'activities', label: 'Отметки', icon: <Activity className="h-5 w-5" /> },
+  { section: 'activities', label: 'Моя статистика', icon: <Activity className="h-5 w-5" /> },
   { section: 'rating', label: 'Рейтинг', icon: <Trophy className="h-5 w-5" /> },
   { section: 'challenges', label: 'Челленджи', icon: <Target className="h-5 w-5" /> },
   { section: 'shop', label: 'Магазин', icon: <ShoppingBag className="h-5 w-5" /> },
@@ -174,7 +174,7 @@ const WebAppInner: React.FC<{ account: string }> = ({ account }) => {
           ) : activeSection === 'schedule' ? (
             <WebScheduleView status={status} focusEventId={focusEventId} account={account} resident={residentAccount !== null} />
           ) : activeSection === 'activities' ? (
-            isResident ? (residentAccount ? <WebResidentCheckinsView account={residentAccount} /> : <p className="p-6 text-muted-foreground">Доступ к отметкам ожидает подтверждения основателя.</p>) : <WebActivitiesView />
+            isResident ? (residentAccount ? <WebResidentStatisticsView account={residentAccount} /> : <p className="p-6 text-muted-foreground">Статистика станет доступна после подтверждения основателем.</p>) : <WebActivitiesView />
           ) : activeSection === 'ascetics' ? (
             <WebAsceticsView />
           ) : activeSection === 'homework' ? (

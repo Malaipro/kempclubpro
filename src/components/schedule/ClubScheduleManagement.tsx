@@ -422,7 +422,9 @@ export const ClubScheduleManagement: React.FC<{ previewApi?: ClubSchedulePreview
         title: 'Ошибка',
         description: /event_has_confirmed_attendance|event_kind_mismatch/.test(message)
           ? 'У тренировки есть подтверждённая история. Вид и исходную неделю зачёта менять нельзя.'
-          : message,
+          : message.includes('resident_activity_confirmed_event_cannot_cross_period')
+            ? 'Подтверждённую тренировку нельзя перенести через дату начала клубного зачёта.'
+            : message,
         variant: 'destructive',
       });
     } finally {

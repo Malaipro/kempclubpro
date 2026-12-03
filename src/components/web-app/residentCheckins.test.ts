@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { attendanceStatus, canSelfMark, fullWeekStreak, trainingTotals, weekProgress, ownClubEvents, clubEventStatus, type ResidentEvent } from './residentCheckins';
+import { attendanceLabel, attendanceStatus, canSelfMark, eventsInActivityPeriod, fullWeekStreak, trainingTotals, weekProgress, ownClubEvents, clubEventStatus, type ResidentEvent } from './residentCheckins';
 
 const ev = (p: Partial<ResidentEvent>): ResidentEvent => ({
   schedule_id: Math.random().toString(36), title: 'BJJ', theme: null, start_time: '2026-11-02T16:00:00Z',
@@ -110,5 +110,23 @@ describe('серии и итоги', () => {
   });
   it('итоги по направлениям — только подтверждённые', () => {
     assert.deepEqual(trainingTotals([...fullWeek('2026-11-02'), ev({ self_marked_at: 'x' })]), { training_bjj: 1, training_ofp: 1, training_kick: 1, total: 3 });
+  });
+});
+
+describe('период клубной активности', () => {
+  it('фильтрует по фактической дате, сохраняя исходную неделю зачёта', () => {
+    const week_start = '2026-11-30';
+    const previous = ev({ week_start, start_time: '2026-11-30T20:59:59Z', ...ok });
+    const current = ev({ week_start, start_time: '2026-11-30T21:00:00Z', ...ok });
+    const scoped = eventsInActivityPeriod([previous, current], '2026-12-01T00:00:00+03:00');
+    assert.deepEqual(scoped, [current]);
+    assert.equal(weekProgress(scoped, week_start).done, 1);
+  });
+
+  it('показывает «Предстоит» до старта и «Отменено» для отменённого занятия', () => {
+    const now = new Date('2026-11-02T15:59:59Z');
+    assert.equal(attendanceLabel(ev({}), now), 'Предстоит');
+    assert.equal(attendanceLabel(ev({ is_active: false, ...ok }), now), 'Отменено');
+    assert.equal(attendanceLabel(ev({}), new Date('2026-11-10T16:00:01Z')), 'Не отмечался');
   });
 });
