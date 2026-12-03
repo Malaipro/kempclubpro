@@ -174,7 +174,7 @@ const WebAppInner: React.FC<{ account: string }> = ({ account }) => {
           ) : activeSection === 'schedule' ? (
             <WebScheduleView status={status} focusEventId={focusEventId} account={account} resident={residentAccount !== null} />
           ) : activeSection === 'activities' ? (
-            isResident ? (residentAccount ? <WebResidentStatisticsView account={residentAccount} /> : <p className="p-6 text-muted-foreground">Статистика станет доступна после подтверждения основателем.</p>) : <WebActivitiesView />
+            isResident ? (residentAccount ? <WebResidentStatisticsView account={residentAccount} onNavigate={setActiveSection} /> : <p className="p-6 text-muted-foreground">Статистика станет доступна после подтверждения основателем.</p>) : <WebActivitiesView />
           ) : activeSection === 'ascetics' ? (
             <WebAsceticsView />
           ) : activeSection === 'homework' ? (

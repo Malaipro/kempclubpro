@@ -121,8 +121,8 @@ export const WebHomeView: React.FC<{
           {!hideLegacyProgress && data.rank_position != null && <span><Star className="h-4 w-4" /> Место в рейтинге <strong>#{data.rank_position}</strong></span>}
           {(data.referrals_count ?? 0) > 0 && <span><Users className="h-4 w-4" /> Рефералы <strong>{data.referrals_count}</strong></span>}
         </div>}
-        {totem?.name && <div className="photo-home-detail"><p className="photo-stat-caption">Тотем{(data.totems_count ?? 0) > 1 ? ` (${data.totems_count} всего)` : ''}</p><p className="font-semibold">{totem.name}</p>{totem.discipline && <p className="photo-stat-caption">{totem.discipline}</p>}</div>}
-        {upcoming?.title && <div className="photo-home-detail flex items-start gap-3"><BookOpen className="h-5 w-5 shrink-0" /><div><p className="photo-stat-caption">Ближайшее ДЗ</p><p className="font-semibold">{upcoming.title}</p>{upcoming.deadline && <p className="photo-stat-caption">До {new Date(upcoming.deadline).toLocaleDateString('ru-RU')}</p>}</div></div>}
+        {!hideLegacyProgress && totem?.name && <div className="photo-home-detail"><p className="photo-stat-caption">Тотем{(data.totems_count ?? 0) > 1 ? ` (${data.totems_count} всего)` : ''}</p><p className="font-semibold">{totem.name}</p>{totem.discipline && <p className="photo-stat-caption">{totem.discipline}</p>}</div>}
+        {!hideLegacyProgress && upcoming?.title && <div className="photo-home-detail flex items-start gap-3"><BookOpen className="h-5 w-5 shrink-0" /><div><p className="photo-stat-caption">Ближайшее ДЗ</p><p className="font-semibold">{upcoming.title}</p>{upcoming.deadline && <p className="photo-stat-caption">До {new Date(upcoming.deadline).toLocaleDateString('ru-RU')}</p>}</div></div>}
       </div>
     </div>
   );
