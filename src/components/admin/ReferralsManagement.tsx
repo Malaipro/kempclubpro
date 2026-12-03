@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Users, CheckCircle, XCircle, Clock, Settings, Coins, Save } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
+import { PaidReferralActions } from './PaidReferralActions';
 
 type LeadStatus = 'new' | 'in_progress' | 'contacted' | 'paid' | 'confirmed' | 'rejected' | 'rewarded';
 
@@ -64,7 +65,7 @@ export const ReferralsManagement: React.FC = () => {
   // Settings
   const [settingsId, setSettingsId] = useState<string | null>(null);
   const [enabled, setEnabled] = useState(true);
-  const [bonusAmount, setBonusAmount] = useState(10);
+  const [bonusAmount, setBonusAmount] = useState(0);
   const [inviteText, setInviteText] = useState('');
   const [savingSettings, setSavingSettings] = useState(false);
 
@@ -127,22 +128,9 @@ export const ReferralsManagement: React.FC = () => {
   const updateStatus = async (lead: AdminLead, newStatus: LeadStatus) => {
     setActionId(lead.id);
     try {
-      if (newStatus === 'confirmed') {
-        if (lead.reward_issued || lead.bonus_awarded) {
-          toast({ title: 'Бонус уже начислен', variant: 'destructive' });
-          return;
-        }
-        const { error } = await supabase.rpc('admin_confirm_referral' as any, { p_lead_id: lead.id });
-        if (error) throw error;
-        toast({ title: 'Реферал подтверждён', description: 'Коины начислены по правилу referral_confirmed' });
-      } else {
-        const { error } = await (supabase as any)
-          .from('referral_leads')
-          .update({ status: newStatus })
-          .eq('id', lead.id);
-        if (error) throw error;
-        toast({ title: 'Статус обновлён' });
-      }
+      const { error } = await supabase.from('referral_leads').update({ status: newStatus }).eq('id', lead.id);
+      if (error) throw error;
+      toast({ title: 'Статус обновлён' });
       await load();
     } catch (e: any) {
       console.error(e);
@@ -154,7 +142,7 @@ export const ReferralsManagement: React.FC = () => {
 
 
   const saveSettings = async () => {
-    if (!settingsId) return;
+    if (!settingsId || !Number.isSafeInteger(bonusAmount) || bonusAmount <= 0) return;
     setSavingSettings(true);
     try {
       const { error } = await (supabase as any)
@@ -181,7 +169,7 @@ export const ReferralsManagement: React.FC = () => {
   const stats = {
     total: leads.length,
     new: leads.filter(l => l.status === 'new').length,
-    confirmed: leads.filter(l => l.status === 'confirmed').length,
+    confirmed: leads.filter(l => l.status === 'rewarded' || l.status === 'confirmed').length,
     awarded: leads.filter(l => l.bonus_awarded).reduce((s, l) => s + (l.bonus_amount || 0), 0),
   };
 
@@ -260,6 +248,8 @@ export const ReferralsManagement: React.FC = () => {
                     </div>
 
                     <div className="flex flex-wrap gap-2 shrink-0">
+                      <PaidReferralActions id={lead.id} rewarded={lead.reward_issued || lead.bonus_awarded}
+                        rejected={lead.status === 'rejected'} onChanged={() => void load()} />
                       {lead.status === 'new' && (
                         <Button
                           size="sm"
@@ -273,15 +263,6 @@ export const ReferralsManagement: React.FC = () => {
                       )}
                       {(lead.status === 'new' || lead.status === 'in_progress') && (
                         <>
-                          <Button
-                            size="sm"
-                            disabled={actionId === lead.id}
-                            onClick={() => updateStatus(lead, 'confirmed')}
-                            className="bg-green-600 hover:bg-green-700 text-white"
-                          >
-                            <CheckCircle className="w-4 h-4 mr-1" />
-                            Подтвердить
-                          </Button>
                           <Button
                             size="sm"
                             variant="outline"
@@ -320,10 +301,10 @@ export const ReferralsManagement: React.FC = () => {
             </div>
 
             <div>
-              <Label className="text-white">Бонус за приглашённого (коинов)</Label>
+              <Label className="text-white">Бонус за полную оплату интенсива (коинов)</Label>
               <Input
                 type="number"
-                min={0}
+                min={1}
                 inputMode="numeric"
                 value={String(bonusAmount)}
                 onChange={e => {

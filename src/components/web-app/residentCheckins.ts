@@ -32,12 +32,18 @@ export function attendanceStatus(e: Pick<ResidentEvent, 'attended' | 'self_marke
   return e.self_marked_at ? 'pending' : 'none';
 }
 
-export function canSelfMark(e: ResidentEvent, now: Date): boolean {
+export type SelfMarkEvent = Pick<ResidentEvent,
+  'start_time' | 'booking_mode' | 'schedule_type' | 'club_kind' | 'is_active' | 'registered' |
+  'attended' | 'attended_marked_at' | 'self_marked_at'>;
+
+export const SELF_MARK_WINDOW_MS = 7 * 86400000;
+
+export function canSelfMark(e: SelfMarkEvent, now: Date): boolean {
   const start = new Date(e.start_time).getTime();
   const freeTraining = e.booking_mode === 'free' && e.schedule_type === 'club'
     && e.is_active === true && isTraining(e.club_kind);
   return e.is_active !== false && (e.registered || freeTraining) && attendanceStatus(e) === 'none'
-    && start <= now.getTime() && start >= now.getTime() - 7 * 86400000;
+    && start <= now.getTime() && start >= now.getTime() - SELF_MARK_WINDOW_MS;
 }
 
 export type WeekSlot = { kind: TrainingKind; planned: ResidentEvent[]; confirmed: boolean };
@@ -91,4 +97,22 @@ export function trainingTotals(events: ResidentEvent[]): Record<TrainingKind, nu
     if (isTraining(e.club_kind) && attendanceStatus(e) === 'confirmed') { totals[e.club_kind] += 1; totals.total += 1; }
   });
   return totals;
+}
+
+export function formatActivityStart(start: string): string {
+  return 'С ' + new Date(start).toLocaleDateString('ru-RU', {
+    timeZone: 'Europe/Moscow', day: 'numeric', month: 'long', year: 'numeric',
+  }).replace(/ г\.$/, '');
+}
+
+export function eventsInActivityPeriod(events: ResidentEvent[], start: string): ResidentEvent[] {
+  const cutoff = Date.parse(start);
+  return events.filter(event => Date.parse(event.start_time) >= cutoff);
+}
+
+export function attendanceLabel(event: SelfMarkEvent, now: Date): string {
+  if (event.is_active === false) return 'Отменено';
+  const status = attendanceStatus(event);
+  if (status === 'none' && Date.parse(event.start_time) > now.getTime()) return 'Предстоит';
+  return STATUS_LABELS[status];
 }

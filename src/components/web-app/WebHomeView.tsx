@@ -110,14 +110,14 @@ export const WebHomeView: React.FC<{
 
         {goalSlot}
 
-        {referralCode && <div className="photo-glass photo-home-referral">
+        {!hideLegacyProgress && referralCode && <div className="photo-glass photo-home-referral">
           <div className="min-w-0"><p className="photo-stat-caption">Реферальный код</p><p className="photo-referral-code">{referralCode}</p></div>
           <Button variant="outline" size="sm" className="photo-share" onClick={share}><Share2 className="h-4 w-4" />{copied ? 'Скопировано' : 'Поделиться'}</Button>
         </div>}
 
         <div className="photo-home-tiles grid grid-cols-3 gap-2.5">{tiles}</div>
 
-        {((!hideLegacyProgress && data.rank_position != null) || (data.referrals_count ?? 0) > 0) && <div className="photo-home-secondary">
+        {(!hideLegacyProgress && (data.rank_position != null || (data.referrals_count ?? 0) > 0)) && <div className="photo-home-secondary">
           {!hideLegacyProgress && data.rank_position != null && <span><Star className="h-4 w-4" /> Место в рейтинге <strong>#{data.rank_position}</strong></span>}
           {(data.referrals_count ?? 0) > 0 && <span><Users className="h-4 w-4" /> Рефералы <strong>{data.referrals_count}</strong></span>}
         </div>}

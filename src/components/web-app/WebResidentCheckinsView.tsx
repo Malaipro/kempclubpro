@@ -1,7 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { Activity, Loader2 } from 'lucide-react';
-import { useAppApi } from '@/components/app-shared/apiAdapter';
 import type { CallApi } from '@/components/app-shared/apiAdapter';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -34,18 +33,13 @@ const fmt = (iso: string) => new Date(iso).toLocaleString('ru-RU', {
 });
 const statusVariant = (s: string) => (s === 'confirmed' ? 'default' : s === 'pending' ? 'secondary' : 'outline');
 
-export const WebResidentCheckinsView: React.FC<{ account: string | null }> = ({ account }) => {
-  const { callApi } = useAppApi();
-  return <CheckinsContent callApi={callApi} account={account} live />;
-};
-
-// Dev fixtures can render the same screen without sharing the application cache.
+// Development-only preview. The authenticated cabinet marks attendance in the calendar.
 export const ResidentCheckinsContent: React.FC<{ callApi: CallApi }> = ({ callApi }) => {
   const [client] = useState(() => new QueryClient());
   return <QueryClientProvider client={client}><CheckinsContent callApi={callApi} account="preview" /></QueryClientProvider>;
 };
 
-const CheckinsContent: React.FC<{ callApi: CallApi; account: string | null; live?: boolean }> = ({ callApi, account, live }) => {
+const CheckinsContent: React.FC<{ callApi: CallApi; account: string }> = ({ callApi, account }) => {
   const cache = useQueryClient();
   const checkins = useResidentQuery<ResidentCheckinsPayload>(callApi, account, 'get_resident_checkins');
   const rewardsQuery = useResidentQuery<ResidentRewardsPayload>(callApi, account, 'get_resident_rewards');
@@ -53,29 +47,13 @@ const CheckinsContent: React.FC<{ callApi: CallApi; account: string | null; live
   const rewards = rewardsQuery.data?.ok ? rewardsQuery.data : null;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [clock, setClock] = useState(() => Date.now());
-  useEffect(() => {
-    if (!live || !data) return;
-    // Server timestamps avoid granting eligibility from the device's wall clock.
-    // Redraw at the next start or expiry, rather than updating every second.
-    const now = Date.parse(data.now) + Math.max(0, Date.now() - checkins.dataUpdatedAt);
-    const next = Math.min(...data.events.flatMap(event => {
-      if (event.is_active === false || attendanceStatus(event) !== 'none') return [];
-      const start = Date.parse(event.start_time);
-      return [start, start + 7 * 86400000 + 1].filter(t => t > now);
-    }));
-    if (!Number.isFinite(next)) return;
-    const timer = window.setTimeout(() => setClock(Date.now()), next - now + 5);
-    return () => window.clearTimeout(timer);
-  }, [checkins.dataUpdatedAt, clock, data, live]);
-
   const mark = async (id: string) => {
     if (busy) return;
     setError(null);
     setBusy(id);
     try {
       const res = await callApi<{ ok: boolean; error?: string; status?: string }>('request_attendance', {
-        schedule_id: id, expected_account: live ? account : undefined,
+        schedule_id: id,
       });
       if (!res?.ok) throw new Error(res?.error ?? 'Операция не выполнена');
       await cache.invalidateQueries({ queryKey: ['resident-web', account] });
@@ -88,7 +66,7 @@ const CheckinsContent: React.FC<{ callApi: CallApi; account: string | null; live
   const week = data ? weekProgress(events, data.current_week) : null;
   const totals = trainingTotals(events);
   const streak = data ? fullWeekStreak(events, data.current_week) : 0;
-  const now = data ? new Date(Date.parse(data.now) + (live ? Math.max(0, clock - checkins.dataUpdatedAt) : 0)) : new Date();
+  const now = data ? new Date(data.now) : new Date();
   const own = ownClubEvents(events);
   const weeks = [...new Set(events.map(e => e.week_start))].filter(w => w <= (data?.current_week ?? '')).sort().reverse();
   const recentOutsideWeek = events.filter(e => {

@@ -130,8 +130,7 @@ export async function onContact(msg: TelegramMessage): Promise<void> {
   }
 
   // Заявка создана / ожидает одобрения администратора.
-  // Монеты рефереру начисляются атомарно в link_telegram_lead_to_profile (SQL)
-  // при привязке заявки администратором — через award_coins_by_rule('referral_telegram_signup').
+  // При привязке заявки сохраняется приглашение. Оплату интенсива подтверждает администратор.
   await logBotEvent({
     telegram_id: telegramId,
     event_type: 'application_created',

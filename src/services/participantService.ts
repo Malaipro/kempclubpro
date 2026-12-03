@@ -441,11 +441,6 @@ export const participantService = {
     return (data as ReferralLead[]) || [];
   },
 
-  async confirmReferralLead(leadId: string): Promise<void> {
-    const { error } = await supabase.rpc('confirm_referral_lead', { _lead_id: leadId });
-    if (error) throw error;
-  },
-
   async updateReferralLead(id: string, patch: { status?: string }): Promise<void> {
     const { error } = await supabase.from('referral_leads').update(patch).eq('id', id);
     if (error) throw error;

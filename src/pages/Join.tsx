@@ -87,30 +87,19 @@ const Join: React.FC = () => {
 
     setSubmitting(true);
     try {
-      const { error } = await (supabase as any).from('referral_leads').insert({
-        referrer_user_id: referrerId,
-        referral_code: ref,
-        name: parsed.data.name,
-        phone: parsed.data.phone,
-        telegram: parsed.data.telegram || null,
-        comment: parsed.data.comment || null,
-        status: 'new',
-        bonus_awarded: false,
+      const submit = supabase.rpc.bind(supabase) as unknown as (
+        name: string, args: Record<string, string | null>
+      ) => PromiseLike<{ error: { message: string } | null }>;
+      const { error } = await submit('submit_resident_referral', {
+        p_code: ref, p_name: parsed.data.name, p_phone: parsed.data.phone,
+        p_telegram: parsed.data.telegram || null, p_comment: parsed.data.comment || null,
       });
       if (error) throw error;
-      // Уведомление в Telegram (некритично)
-      fetch('https://wfjvjvbjjxcgkaolkgdq.supabase.co/functions/v1/submit-application', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          source: 'referral',
-          name: parsed.data.name,
-          phone: parsed.data.phone,
-          social: parsed.data.telegram || undefined,
-          message: parsed.data.comment || undefined,
-          ref_code: ref,
-        }),
-      }).catch(() => {});
+      // Notification delivery uses the same configured backend as the application.
+      void supabase.functions.invoke('submit-application', { body: {
+        source: 'referral', name: parsed.data.name, phone: parsed.data.phone,
+        social: parsed.data.telegram || undefined, message: parsed.data.comment || undefined, ref_code: ref,
+      } }).catch(() => {});
       setSubmitted(true);
     } catch (err: any) {
       console.error(err);

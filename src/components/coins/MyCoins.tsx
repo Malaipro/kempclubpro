@@ -22,6 +22,8 @@ const SOURCE_LABELS: Record<string, string> = {
   reward_request: 'Заказ награды',
   referral: 'Реферал',
   referral_lead: 'Реферал',
+  referral_intensive_paid: 'Реферальное начисление',
+  referral_intensive_reversal: 'Сторно реферального начисления',
   activity: 'Активность',
   training_attendance: 'Тренировка',
   lecture_attendance: 'Лекция',

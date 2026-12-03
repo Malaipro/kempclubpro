@@ -152,14 +152,9 @@ export const TelegramLeadsManagement: React.FC = () => {
       return;
     }
 
-    const result = data as { referral_code: string | null; referral_award: { awarded: boolean; amount: number } | null };
-    const awardMsg = result.referral_award?.awarded
-      ? ` Рефереру начислено ${result.referral_award.amount} монет (код: ${result.referral_code}).`
-      : result.referral_code && !result.referral_award?.awarded
-        ? ` Реферальный код ${result.referral_code} — монеты уже были начислены ранее.`
-        : '';
-
-    toast({ title: 'Заявка привязана к профилю', description: awardMsg || undefined });
+    const result = data as { referral_code: string | null; referrer_id: string | null };
+    const referralMessage = result.referrer_id ? ` Приглашение по коду ${result.referral_code} сохранено.` : '';
+    toast({ title: 'Заявка привязана к профилю', description: referralMessage || undefined });
     setActing(false);
     setSelectedLead(null);
     loadLeads();

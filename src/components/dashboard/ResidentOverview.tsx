@@ -14,7 +14,6 @@ interface ProfileData {
   rank_position?: number | null;
   participant_status?: string | null;
   current_stream_id?: string | null;
-  referral_coins?: number | null;
 }
 
 interface ResidentOverviewProps {
@@ -51,9 +50,9 @@ export const ResidentOverview: React.FC<ResidentOverviewProps> = ({ profile, onN
       // Coins balance (best-effort)
       try {
         const { data } = await supabase.rpc('get_user_coin_balance', { p_user_id: user.id });
-        setCoins(typeof data === 'number' ? data : (profile?.referral_coins ?? 0));
+        setCoins(typeof data === 'number' ? data : null);
       } catch {
-        setCoins(profile?.referral_coins ?? 0);
+        setCoins(null);
       }
       // Nearest event (best-effort)
       try {
