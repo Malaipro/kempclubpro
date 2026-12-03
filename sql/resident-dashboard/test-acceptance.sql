@@ -67,4 +67,16 @@ SELECT public.test_expect((SELECT NOT (event->>'is_active')::boolean AND (event-
   WHERE event->>'id' = 'a1100000-0000-0000-0000-000000000005'), 'cancelled event preserves approved history');
 SELECT public.test_expect(public.get_resident_dashboard_web()->'rank' = public.get_resident_rating_web()->'my_position', 'dashboard uses the unchanged resident rank');
 SELECT public.test_expect((SELECT count(*) = 0 FROM public.coin_transactions), 'goal did not debit coins');
+
+INSERT INTO public.schedules (id,title,activity_type,start_time,end_time,schedule_type)
+VALUES ('a1100000-0000-0000-0000-000000000006','БЖЖ','БЖЖ',now() - interval '13 weeks',now() - interval '13 weeks' + interval '1 hour','club');
+INSERT INTO public.schedule_participants (schedule_id,user_id)
+VALUES ('a1100000-0000-0000-0000-000000000006','00000000-0000-0000-0000-000000000001');
+SELECT set_config('test.uid','00000000-0000-0000-0000-000000000006',true);
+SELECT public.founder_confirm_attendance('a1100000-0000-0000-0000-000000000006', '[{"user_id":"00000000-0000-0000-0000-000000000001","attended":true}]');
+SELECT set_config('test.uid','00000000-0000-0000-0000-000000000001',true);
+SELECT public.test_expect((public.get_resident_dashboard_web()->'totals'->>'total')::int = 2, 'dashboard includes attendance from 13 weeks ago');
+SELECT public.test_expect(NOT EXISTS (
+  SELECT FROM jsonb_array_elements(public.get_resident_checkins_web()->'events') event
+  WHERE event->>'schedule_id' = 'a1100000-0000-0000-0000-000000000006'), 'checkins excludes attendance from 13 weeks ago');
 ROLLBACK;

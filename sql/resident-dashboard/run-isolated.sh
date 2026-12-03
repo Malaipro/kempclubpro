@@ -16,6 +16,9 @@ db=(psql -X -h "$pg_root" -U postgres -d postgres -v ON_ERROR_STOP=1)
   -f sql/resident-checkins-request/up.sql -f sql/club-recurring/up.sql \
   -f sql/resident-rewards/test-fixture.sql -f sql/resident-rewards/up.sql \
   -f sql/resident-rewards/coin-balance-access-up.sql -f sql/resident-dashboard/up.sql \
+  -f sql/resident-rewards/training-award-null-up.sql \
+  -f sql/resident-rewards/training-award-null-up.sql \
+  -f sql/resident-dashboard/test-award-null.sql \
   -f sql/resident-dashboard/test-acceptance.sql
 
 # Test compatibility against the original E1 RPC body from its reviewed commit.

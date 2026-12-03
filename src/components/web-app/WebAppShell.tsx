@@ -172,7 +172,7 @@ const WebAppInner: React.FC<{ account: string }> = ({ account }) => {
           ) : activeSection === 'rating' && isResident ? (
             <WebResidentRatingView account={account} />
           ) : activeSection === 'schedule' ? (
-            <WebScheduleView status={status} focusEventId={focusEventId} residentAccount={residentAccount} />
+            <WebScheduleView status={status} focusEventId={focusEventId} account={account} resident={residentAccount !== null} />
           ) : activeSection === 'activities' ? (
             isResident ? (residentAccount ? <WebResidentCheckinsView account={residentAccount} /> : <p className="p-6 text-muted-foreground">Доступ к отметкам ожидает подтверждения основателя.</p>) : <WebActivitiesView />
           ) : activeSection === 'ascetics' ? (

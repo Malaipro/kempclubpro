@@ -45,7 +45,7 @@ export function ResidentDashboardCards({ account, onNavigate }: {
         </div>
         <dl className="grid grid-cols-2 gap-2 text-xs">
           <div><dt className="text-muted-foreground">Баллы интенсива</dt><dd>{data.intensive_points}</dd></div>
-          <div><dt className="text-muted-foreground">Тренировок подтверждено</dt><dd>{data.totals.total}</dd></div>
+          <div><dt className="text-muted-foreground">Тренировок подтверждено за всё время</dt><dd>{data.totals.total}</dd></div>
           <div><dt className="text-muted-foreground">Полных недель подряд</dt><dd>{data.streak}</dd></div>
           <div><dt className="text-muted-foreground">Место в рейтинге</dt><dd>{data.rank == null ? '—' : `#${data.rank}`}</dd></div>
         </dl>

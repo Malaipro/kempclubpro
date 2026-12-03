@@ -130,16 +130,18 @@ const CheckinsContent: React.FC<{ callApi: CallApi; account: string | null; live
                 {slot.planned.length ? slot.planned.map(renderEvent) : <p className="text-xs text-muted-foreground">Нет в календаре</p>}
               </section>)}
               <div className="grid grid-cols-2 gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
+                <h3 className="col-span-2 font-semibold">Подтверждённые посещения за последние 12 недель</h3>
                 <span>Полных недель подряд: <b className="text-foreground">{streak}</b></span>
-                <span>Всего тренировок: <b className="text-foreground">{totals.total}</b></span>
+                <span>Тренировок: <b className="text-foreground">{totals.total}</b></span>
                 {TRAINING_KINDS.map(k => <span key={k}>{TRAINING_LABELS[k]}: <b className="text-foreground">{totals[k]}</b></span>)}
               </div>
               {rewards && (
                 <div className="grid grid-cols-2 gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
+                  <h3 className="col-span-2 font-semibold">Начисления за всё время</h3>
                   <span>Баллы резидента: <b className="text-foreground">{rewards.points_total}</b></span>
                   <span>Бонусы за полную неделю: <b className="text-foreground">{rewards.week_bonuses}</b></span>
                   <span>Коины за тренировки: <b className="text-foreground">{rewards.coins_from_awards}</b></span>
-                  <span>Подтверждено тренировок: <b className="text-foreground">{rewards.trainings_confirmed}</b></span>
+                  <span>Тренировок с начислением: <b className="text-foreground">{rewards.trainings_confirmed}</b></span>
                 </div>
               )}
             </CardContent>
