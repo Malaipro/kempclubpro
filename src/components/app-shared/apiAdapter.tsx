@@ -217,6 +217,7 @@ const webApi: CallApi = async <T,>(action: string, payload: Record<string, unkno
     case 'get_resident_rating': return await rpc('get_resident_activity_rating_web') as T;
     case 'get_resident_rewards': return await rpc('get_resident_activity_rewards_web') as T;
     case 'get_resident_dashboard': return await rpc('get_resident_activity_dashboard_web') as T;
+    case 'get_resident_referral_summary': return await rpc('get_resident_referral_summary_web') as T;
     case 'get_resident_schedule_history': return await rpc('get_resident_activity_schedule_history_web') as T;
     case 'set_resident_goal': return await rpc('set_resident_goal_web', { p_reward_id: payload.reward_id ?? null }) as T;
     case 'get_intensive_history': return await rpc('get_intensive_history_web') as T;

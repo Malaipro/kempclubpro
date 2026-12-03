@@ -9,6 +9,7 @@ import {
   isTraining, weekProgress,
 } from './residentCheckins';
 import { useResidentQuery } from './useResidentQuery';
+import { ResidentInvitations, WalletBreakdown, type ResidentReferralSummary } from './ResidentReferralSummary';
 
 type AwardHistory = {
   awards: {
@@ -31,6 +32,7 @@ export function WebResidentStatisticsView({ account }: { account: string }) {
   const dashboard = useResidentQuery<ResidentDashboard>(callApi, account, 'get_resident_dashboard');
   const checkins = useResidentQuery<ResidentCheckinsPayload>(callApi, account, 'get_resident_checkins');
   const awards = useResidentQuery<AwardHistory>(callApi, account, 'get_resident_rewards');
+  const referrals = useResidentQuery<ResidentReferralSummary>(callApi, account, 'get_resident_referral_summary');
   const data = dashboard.data;
   const now = new Date(checkins.data?.now ?? Date.now());
   const history = (checkins.data?.events ?? []).filter(event => isTraining(event.club_kind)
@@ -45,15 +47,15 @@ export function WebResidentStatisticsView({ account }: { account: string }) {
       {data && <p className="text-sm text-primary-foreground/75">{formatActivityStart(data.activity_start)}</p>}
     </header>
     <div className="space-y-5 p-4">
-      {(dashboard.error || checkins.error || awards.error) && <p role="alert" className="text-sm text-destructive">
+      {(dashboard.error || checkins.error || awards.error || referrals.error) && <p role="alert" className="text-sm text-destructive">
         Часть статистики недоступна.
-        <Button variant="link" onClick={() => void Promise.all([dashboard.refetch(), checkins.refetch(), awards.refetch()])}>Повторить</Button>
+        <Button variant="link" onClick={() => void Promise.all([dashboard.refetch(), checkins.refetch(), awards.refetch(), referrals.refetch()])}>Повторить</Button>
       </p>}
       {data ? <Card><CardContent className="space-y-3 p-4">
         <h2 className="font-semibold">Мой прогресс</h2>
         <dl className="grid grid-cols-2 gap-3 text-sm">
           <div><dt>Баллы резидента</dt><dd className="font-bold">{data.points}</dd></div>
-          <div><dt>Баланс коинов</dt><dd className="font-bold">{data.balance}</dd></div>
+          <div><dt>Баланс коинов</dt><dd className="font-bold">{referrals.data?.balance ?? data.balance}</dd></div>
           <div><dt>Подтверждённые тренировки</dt><dd className="font-bold">{data.totals.total}</dd></div>
           <div><dt>Тренировок с начислением</dt><dd className="font-bold">{data.awards.training_count}</dd></div>
           <div><dt>Полных недель</dt><dd className="font-bold">{data.full_weeks}</dd></div>
@@ -64,7 +66,10 @@ export function WebResidentStatisticsView({ account }: { account: string }) {
         <ul className="flex flex-wrap gap-3 border-t border-border pt-3 text-sm">
           {TRAINING_KINDS.map(kind => <li key={kind}>{TRAINING_LABELS[kind]} <strong>{data.totals[kind]}</strong></li>)}
         </ul>
+        {referrals.data && <WalletBreakdown wallet={referrals.data} />}
       </CardContent></Card> : dashboard.isPending && <p className="text-sm text-muted-foreground">Загружаем статистику…</p>}
+
+      {referrals.data && <ResidentInvitations wallet={referrals.data} />}
 
       <section className="space-y-2">
         <h2 className="font-semibold">История недель</h2>

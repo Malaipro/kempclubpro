@@ -5,9 +5,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { UserPlus, Loader2, Check, Trash2 } from 'lucide-react';
+import { UserPlus, Loader2, Trash2 } from 'lucide-react';
 import { format } from 'date-fns';
 import { ru } from 'date-fns/locale';
+import { PaidReferralActions } from '../PaidReferralActions';
 
 interface Props { userId: string; }
 
@@ -28,11 +29,6 @@ export const ParticipantReferralsTab: React.FC<Props> = ({ userId }) => {
   }, [userId, toast]);
 
   useEffect(() => { load(); }, [load]);
-
-  const confirm_ = async (id: string) => {
-    try { await participantService.confirmReferralLead(id); toast({ title: 'Готово', description: 'Бонус начислен' }); load(); }
-    catch (e: any) { toast({ title: 'Ошибка', description: e?.message, variant: 'destructive' }); }
-  };
 
   const remove = async (id: string) => {
     if (!confirm('Удалить заявку реферала?')) return;
@@ -58,7 +54,8 @@ export const ParticipantReferralsTab: React.FC<Props> = ({ userId }) => {
                   <TableCell><Badge variant={r.status === 'confirmed' ? 'default' : r.status === 'rejected' ? 'destructive' : 'secondary'}>{STATUS_LABELS[r.status] || r.status}</Badge></TableCell>
                   <TableCell>{r.bonus_awarded ? `+${r.bonus_amount ?? ''}` : '—'}</TableCell>
                   <TableCell className="text-right whitespace-nowrap">
-                    {!r.bonus_awarded && <Button size="icon" variant="ghost" title="Подтвердить и начислить бонус" onClick={() => confirm_(r.id)}><Check className="w-4 h-4 text-green-600" /></Button>}
+                    <PaidReferralActions id={r.id} rewarded={r.bonus_awarded}
+                      rejected={r.status === 'rejected'} onChanged={() => void load()} />
                     <Button size="icon" variant="ghost" onClick={() => remove(r.id)}><Trash2 className="w-4 h-4 text-destructive" /></Button>
                   </TableCell>
                 </TableRow>
