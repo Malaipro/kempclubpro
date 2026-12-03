@@ -37,7 +37,7 @@
 
 Подтвердить целевой проект КЭМП `wfjvjvbjjxcgkaolkgdq`. В read-only сверке проверить:
 
-- PostgreSQL и исходные функции `confirm_referral_lead(uuid)`, `admin_confirm_referral(uuid)`, `enroll_application(uuid,uuid,uuid,participant_status_type)` и `link_telegram_lead_to_profile(uuid,uuid)`, их сигнатуры, владельцев, права, наличие `generate_referral_code()` и форму денежных блоков по файлам отчёта. SQL сохраняет определения для обратимости и прекращает выполнение при несовпадении ожидаемых блоков.
+- PostgreSQL и исходные функции `confirm_referral_lead(uuid)`, `admin_confirm_referral(uuid)`, `enroll_application(uuid,uuid,uuid,participant_status_type)` и `link_telegram_lead_to_profile(uuid,uuid)`, их сигнатуры, владельцев, права, сигнатуру `generate_referral_code() RETURNS trigger` и привязку к `profiles.auto_referral_code` и форму денежных блоков по файлам отчёта. SQL сохраняет определения для обратимости и прекращает выполнение при несовпадении ожидаемых блоков.
 - Действующую строку `referral_settings` с утверждённой суммой 5000 и согласованным состоянием `enabled`. Сверить ограничения и RLS `coin_transactions`, `referral_leads`, `profiles`, `intensive_streams`, `telegram_leads`.
 - Старые реферальные выплаты. Если после проверки приёмки они появились, сначала сверить, у каких заявок и участников есть историческая выплата. Без такой сверки не разрешать новые выплаты для неопределённых совпадений. Патч не переносит и не пересчитывает баланс.
 
@@ -94,7 +94,7 @@ SELECT count(*), coalesce(sum(amount), 0) FROM public.coin_transactions;
 ### Порядок установки и отката
 
 1. Перед отдельным разрешением на рабочую установку сверить project ref КЭМП, присутствие исходных функций и ограничений, RLS и effective ACL. Проверить что API использует клиентские роли `anon/authenticated`, а серверные пути записи выполняются с ожидаемыми владельцами. Снять список политик и привилегий для аудита, включая права через другие роли.
-2. При первой установке реферального пакета применить обновлённый `referrals-up.sql` одной транзакцией. Если исходный патч уже применён в какой-либо среде, нужен отдельно проверенный инкрементальный блок вместо повторной установки. После транзакции проверить наличие всех трёх триггеров, отсутствие старой политики, отсутствие INSERT-привилегий по служебным полям и работу формы с текущей версии сайта. Старое прямое подтверждение бонуса возвращает требование подтверждения оплаты. Для новых выплат оператору нужна обновлённая админская форма.
+2. При первой установке реферального пакета применить обновлённый `referrals-up.sql` одной транзакцией. Если исходный патч уже применён в какой-либо среде, нужен отдельно проверенный инкрементальный блок вместо повторной установки. После транзакции проверить наличие триггеров защиты, отсутствие старой политики, отсутствие INSERT-привилегий по служебным полям и работу формы с текущей версии сайта. Старое прямое подтверждение бонуса возвращает требование подтверждения оплаты. Для новых выплат оператору нужна обновлённая админская форма.
 3. После готовности RPC выпустить новый UI и проверить приём заявки через `submit_resident_referral` и административную форму. Когда обслуживаемая версия сайта перешла на RPC, отдельно применить `referrals-close-legacy-ingress.sql`. Старые вкладки с сохранённым кодом перестают отправлять заявки до обновления страницы.
 4. Если требуется вернуть старый UI, сначала выполнить `referrals-reopen-legacy-ingress.sql`. Он проверяет активный триггер и возвращает только набор колонок старой формы. Прежнюю INSERT-политику и полные grants не восстанавливать. Денежный журнал и профильный guard сохраняются. Полный `referrals-down.sql` допустим только при отсутствии решений и атрибуции. Такой откат закрывает публичный INSERT, сохраняет защиту профилей и останавливает приём реферальной формы до установки защищённого пути.
 
@@ -109,7 +109,8 @@ FROM (VALUES ('anon'), ('authenticated')) AS roles(role_name);
 SELECT tablename, policyname FROM pg_policies
 WHERE schemaname='public' AND tablename IN ('profiles','referral_leads');
 SELECT tgrelid::regclass AS relation, tgname, tgenabled FROM pg_trigger
-WHERE tgname IN ('trg_bridge_legacy_referral_submit','trg_guard_referral_lead_update','trg_guard_referral_profile');
+WHERE tgname IN ('trg_bridge_legacy_referral_submit','trg_guard_referral_lead_update',
+                 'a_guard_referral_profile_insert','auto_referral_code','trg_guard_referral_profile');
 ```
 
 ### Проверки безопасности
@@ -119,3 +120,34 @@ WHERE tgname IN ('trg_bridge_legacy_referral_submit','trg_guard_referral_lead_up
 - `bash -n sql/resident-ux/run-final-acceptance.sh` и `git diff --check` прошли. Код приложения не менялся, полная сборка и общий набор тестов в этом этапе не повторялись.
 
 Ссылки на механизм исполнения триггеров и прав — [PostgreSQL CREATE TRIGGER](https://www.postgresql.org/docs/current/sql-createtrigger.html) и [Supabase Row Level Security](https://supabase.com/docs/guides/database/postgres/row-level-security).
+
+## Production Compatibility Fix · 03.12.2026
+
+На исходном SHA `7d9e12b9983a16ff9b954b0011b037352287e29a` локально воспроизведена ошибка `trigger functions can only be called as triggers`. Вместо старой текстовой заглушки fixture использует архивное определение `public.generate_referral_code() RETURNS trigger` и привязку `auto_referral_code BEFORE INSERT ON profiles`. Они соответствуют форме, сообщённой независимой проверкой production.
+
+- Автоматическая генерация при создании профиля остаётся у `auto_referral_code`. Новый `a_guard_referral_profile_insert` проверяет входные поля до этого триггера. PostgreSQL запускает сопоставимые триггеры в порядке имён. Охрана UPDATE остаётся отдельным триггером. [PostgreSQL CREATE TRIGGER](https://www.postgresql.org/docs/current/sql-createtrigger.html)
+- Для одобренного резидента без кода оба RPC используют `ensure_referral_code(_user_id uuid)`. Он сохраняет любой непустой существующий код, блокирует строку при выдаче и повторяет генерацию при коллизии уникального кода. Заполненные коды и коммерческие правила миграция не пересчитывает.
+- Предусловия проверяют возвращаемый тип и точную привязку `generate_referral_code()` к включённому построчному BEFORE INSERT-триггеру, немедленную уникальность `profiles.referral_code` через `profiles_referral_code_key` и входное имя/выходной тип `ensure_referral_code(_user_id uuid)`. При расхождении SQL останавливается до изменения схемы.
+
+Сверить определения на согласованном read-only preflight перед первым применением обновлённого `referrals-up.sql`.
+
+```sql
+SELECT p.oid::regprocedure, pg_get_function_result(p.oid), p.proargnames
+FROM pg_proc p
+WHERE p.oid IN (to_regprocedure('public.generate_referral_code()'),
+                to_regprocedure('public.ensure_referral_code(uuid)'));
+SELECT tgname, tgenabled, pg_get_triggerdef(oid) FROM pg_trigger
+WHERE tgrelid='public.profiles'::regclass
+AND tgname IN ('a_guard_referral_profile_insert','auto_referral_code','trg_guard_referral_profile');
+SELECT conname, pg_get_constraintdef(oid), condeferrable FROM pg_constraint
+WHERE conrelid='public.profiles'::regclass AND conname='profiles_referral_code_key';
+```
+
+Ожидаются типы `trigger` и `text`, включённый `auto_referral_code` на BEFORE INSERT и немедленная уникальность одной колонки `referral_code`. После установки оба INSERT-триггера включены, а `trg_guard_referral_profile` обрабатывает UPDATE. Откат UI сохраняет прежний порядок. Пустой SQL-откат сохраняет оба профильных ограничения и совместимый `ensure_referral_code`. Если исходный реферальный патч уже установлен в какой-либо среде, для неё нужен отдельно проверенный инкрементальный блок.
+
+Проверки от 03.12.2026 МСК:
+
+- `bash sql/resident-ux/run-final-acceptance.sh --compat` — 14 утверждений прошли. Дополнительно подтверждён отказ применения при отключённом `auto_referral_code`. Проверены защита входного INSERT/UPDATE, неизменность старого кода, первичная выдача обоими RPC, создание сайта через Auth-хук, серверная заявка Telegram и администраторская привязка без начисления.
+- `bash sql/resident-ux/run-final-acceptance.sh --security` — 27 целевых проверок прошли с триггерной сигнатурой.
+- На отдельном локальном Supabase воспроизведено создание пользователя через фактический Auth Admin API, используемый `create-user`, и вход по паролю. INSERT выдал код новому профилю. После подготовки состояния «одобренный резидент без кода» оба RPC через PostgREST вернули одинаковый восьмисимвольный код. Telegram проверялся на уровне фактических SQL-функций с синтетикой, без сетевого вызова бота.
+- `bash -n` и `git diff --check` прошли. Исключительно SQL и проверочные материалы. Полная сборка, полный тестовый комплект и выпуск в production не выполнялись.

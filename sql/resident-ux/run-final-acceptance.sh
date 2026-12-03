@@ -12,7 +12,7 @@ initdb -U postgres -D "$pg_root/data" -A trust --no-locale -E UTF8 >/dev/null
 pg_ctl -D "$pg_root/data" -o "-k $pg_root -c listen_addresses=''" -l "$pg_root/postgres.log" start -w >/dev/null
 acceptance_seed=()
 acceptance_post=()
-if [[ ${1:-} != --security ]]; then
+if [[ ${1:-} != --security && ${1:-} != --compat ]]; then
   acceptance_seed=(-f sql/resident-ux/test-legacy-week-seed.sql)
   acceptance_post=(-f sql/resident-ux/test-legacy-week.sql)
 fi
@@ -30,12 +30,33 @@ db=(psql -X -h "$pg_root" -U postgres -d postgres -v ON_ERROR_STOP=1)
   echo ';'
   sed -n '/^CREATE OR REPLACE FUNCTION public.enroll_application(/,/^\$function\$/p' migration-mira-v5/migrations/04_functions.sql
   echo ';'
-  sed -n '/^CREATE OR REPLACE FUNCTION public.generate_referral_code(/,/^\$\$;/p' supabase/migrations/20260504103359_bd34ad31-05c7-4b3f-a024-f61cc94fa0d7.sql
+  sed -n '/^CREATE OR REPLACE FUNCTION public.generate_referral_code(/,/^\$function\$/p' migration-mira-v5/migrations/04_functions.sql
+  echo ';'
+  sed -n '/^CREATE TRIGGER auto_referral_code /p' migration-mira-v5/migrations/05_triggers.sql
   sed -n '/^CREATE OR REPLACE FUNCTION public.ensure_referral_code(/,/^\$\$;/p' supabase/migrations/20260504103359_bd34ad31-05c7-4b3f-a024-f61cc94fa0d7.sql
   sed -n '/^CREATE OR REPLACE FUNCTION public.confirm_referral_lead(/,/^\$\$;/p' supabase/migrations/20260504103359_bd34ad31-05c7-4b3f-a024-f61cc94fa0d7.sql
   sed -n '/^CREATE OR REPLACE FUNCTION public.admin_confirm_referral(/,/^\$\$;/p' supabase/migrations/20260610101939_a8738c62-3fa5-410b-9f2d-bd03d0ef14ac.sql
   sed -n '/^CREATE OR REPLACE FUNCTION public.link_telegram_lead_to_profile(/,/^\$\$;/p' supabase/migrations/20260624120000_link_telegram_lead_to_profile.sql
 } | "${db[@]}"
+if [[ ${1:-} == --compat ]]; then
+  "${db[@]}" -f sql/resident-ux/test-referral-security-fixture.sql \
+    -c 'ALTER TABLE public.profiles DISABLE TRIGGER auto_referral_code'
+  if "${db[@]}" -f sql/resident-ux/referrals-up.sql >"$pg_root/compat-preflight.log" 2>&1; then
+    echo 'Referral install accepted a disabled production code trigger' >&2
+    exit 1
+  fi
+  grep -q 'Expected generate_referral_code.*BEFORE INSERT' "$pg_root/compat-preflight.log"
+  "${db[@]}" -c 'ALTER TABLE public.profiles ENABLE TRIGGER auto_referral_code' \
+    -f sql/resident-ux/referrals-up.sql
+  {
+    sed -n '/^CREATE OR REPLACE FUNCTION public.handle_new_user(/,/^\$function\$/p' migration-mira-v5/migrations/04_functions.sql
+    echo ';'
+    sed -n '/^CREATE OR REPLACE FUNCTION public.link_or_create_telegram_profile(/,/^\$function\$/p' migration-mira-v5/migrations/04_functions.sql
+    echo ';'
+  } | "${db[@]}"
+  "${db[@]}" -f sql/resident-ux/test-referral-compat.sql
+  exit
+fi
 if [[ ${1:-} == --security ]]; then
   "${db[@]}" -f sql/resident-ux/test-referral-security-fixture.sql \
     -f sql/resident-ux/referrals-up.sql -f sql/resident-ux/referrals-down.sql \

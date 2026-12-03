@@ -11,6 +11,38 @@ BEGIN
 END;
 $$;
 
+-- Check the installed KEMP interface, including the trigger binding and
+-- the uniqueness constraint used for backfilling codes.
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT FROM pg_proc p JOIN pg_trigger t ON t.tgfoid = p.oid
+    WHERE p.oid = to_regprocedure('public.generate_referral_code()')
+      AND p.prokind = 'f' AND p.prorettype = 'trigger'::regtype AND NOT p.proretset
+      AND t.tgrelid = 'public.profiles'::regclass AND t.tgname = 'auto_referral_code'
+      AND t.tgtype = 7 AND t.tgnargs = 0 AND NOT t.tgisinternal
+      AND t.tgenabled IN ('O','A') AND t.tgqual IS NULL
+  ) THEN
+    RAISE EXCEPTION 'Expected generate_referral_code() RETURNS trigger bound to profiles.auto_referral_code BEFORE INSERT';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid
+    WHERE c.conrelid = 'public.profiles'::regclass AND c.contype = 'u'
+      AND c.conname = 'profiles_referral_code_key' AND NOT c.condeferrable
+      AND a.attname = 'referral_code' AND NOT a.attisdropped AND c.conkey = ARRAY[a.attnum]
+  ) THEN
+    RAISE EXCEPTION 'Expected immediate profiles_referral_code_key uniqueness on profiles.referral_code';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT FROM pg_proc p WHERE p.oid = to_regprocedure('public.ensure_referral_code(uuid)')
+      AND p.prokind = 'f' AND p.prorettype = 'text'::regtype AND NOT p.proretset
+      AND p.proargnames = ARRAY['_user_id']::text[]
+  ) THEN RAISE EXCEPTION 'Expected ensure_referral_code(_user_id uuid) RETURNS text'; END IF;
+END;
+$$;
+
 CREATE SCHEMA resident_referral_private;
 REVOKE ALL ON SCHEMA resident_referral_private FROM PUBLIC, anon, authenticated, service_role;
 
@@ -343,14 +375,7 @@ BEGIN
   FROM public.referral_settings ORDER BY updated_at DESC,id LIMIT 1;
 
   IF v_enabled AND NULLIF(v_code, '') IS NULL THEN
-    UPDATE public.profiles SET referral_code = public.generate_referral_code()
-    WHERE user_id = v_uid AND participant_status = 'club_resident' AND approved
-      AND NULLIF(referral_code, '') IS NULL
-    RETURNING referral_code INTO v_code;
-    IF NOT FOUND THEN
-      SELECT p.referral_code INTO v_code FROM public.profiles p
-      WHERE p.user_id = v_uid AND p.participant_status = 'club_resident' AND p.approved;
-    END IF;
+    v_code := public.ensure_referral_code(v_uid);
   END IF;
 
   RETURN (
@@ -432,12 +457,19 @@ END;
 $$;
 
 DROP TRIGGER IF EXISTS trg_guard_referral_profile ON public.profiles;
-CREATE TRIGGER trg_guard_referral_profile BEFORE INSERT OR UPDATE ON public.profiles
+-- PostgreSQL runs comparable triggers alphabetically. Validate client input
+-- before auto_referral_code assigns a server-generated value to NEW.
+DROP TRIGGER IF EXISTS a_guard_referral_profile_insert ON public.profiles;
+CREATE TRIGGER a_guard_referral_profile_insert BEFORE INSERT ON public.profiles
+FOR EACH ROW EXECUTE FUNCTION resident_referral_access.guard_profile();
+CREATE TRIGGER trg_guard_referral_profile BEFORE UPDATE ON public.profiles
 FOR EACH ROW EXECUTE FUNCTION resident_referral_access.guard_profile();
 
 CREATE OR REPLACE FUNCTION public.ensure_referral_code(_user_id uuid)
 RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
-DECLARE v_code text;
+DECLARE
+  v_code text;
+  v_constraint text;
 BEGIN
   IF auth.uid() IS NULL OR _user_id IS NULL
      OR (auth.uid() <> _user_id AND NOT COALESCE(public.is_admin(auth.uid()), false)) THEN
@@ -447,11 +479,21 @@ BEGIN
   WHERE p.user_id = _user_id AND p.participant_status = 'club_resident' AND p.approved
   FOR UPDATE;
   IF NOT FOUND THEN RETURN NULL; END IF;
-  IF NULLIF(v_code,'') IS NULL THEN
-    UPDATE public.profiles SET referral_code = public.generate_referral_code()
-    WHERE user_id = _user_id RETURNING referral_code INTO v_code;
-  END IF;
-  RETURN v_code;
+  IF NULLIF(v_code,'') IS NOT NULL THEN RETURN v_code; END IF;
+
+  -- Keep the existing INSERT trigger for new profiles. Allocate only for
+  -- already existing residents, under the profile row lock above.
+  FOR attempt IN 1..8 LOOP
+    BEGIN
+      UPDATE public.profiles SET referral_code = upper(substr(gen_random_uuid()::text,1,8))
+      WHERE user_id = _user_id RETURNING referral_code INTO v_code;
+      RETURN v_code;
+    EXCEPTION WHEN unique_violation THEN
+      GET STACKED DIAGNOSTICS v_constraint = CONSTRAINT_NAME;
+      IF v_constraint IS DISTINCT FROM 'profiles_referral_code_key' OR attempt = 8 THEN RAISE; END IF;
+    END;
+  END LOOP;
+  RAISE EXCEPTION 'could_not_allocate_referral_code';
 END;
 $$;
 REVOKE ALL ON FUNCTION public.ensure_referral_code(uuid) FROM PUBLIC, anon;

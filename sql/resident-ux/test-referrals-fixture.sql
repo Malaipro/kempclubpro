@@ -29,7 +29,7 @@ CREATE TABLE public.contact_submissions (
   processed_at timestamptz, processed_by uuid
 );
 CREATE TABLE public.telegram_leads (
-  id uuid PRIMARY KEY, telegram_id text NOT NULL, telegram_username text, telegram_first_name text,
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), telegram_id text NOT NULL, telegram_username text, telegram_first_name text,
   telegram_last_name text, phone text, normalized_phone text, referral_code text,
   status text NOT NULL DEFAULT 'waiting_admin_approval', processed_by uuid, processed_at timestamptz,
   updated_at timestamptz DEFAULT now()
