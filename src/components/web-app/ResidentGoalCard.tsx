@@ -12,7 +12,7 @@ export function ResidentGoalCard({ balance, reward, catalog, onSelect, onShop, p
 }) {
   const [open, setOpen] = useState(false);
   const progress = reward ? goalProgress(balance, reward) : null;
-  return <section className="photo-glass mt-3 p-3" aria-label="Моя цель">
+  return <section className="photo-glass rounded-lg border bg-card p-3" aria-label="Моя цель">
     <div className="flex items-center justify-between gap-2">
       <h2 className="flex items-center gap-2 text-sm font-bold"><Gift className="h-4 w-4" />Моя цель</h2>
       {reward && <div className="flex gap-1">

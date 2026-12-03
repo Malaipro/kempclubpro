@@ -21,8 +21,8 @@ export type ResidentReferralSummary = {
 };
 
 export function WalletBreakdown({ wallet }: { wallet: ResidentReferralSummary }) {
-  return <section className="space-y-2 border-t border-border pt-3" aria-label="Источники коинов">
-    <h3 className="text-sm font-semibold">Источники коинов</h3>
+  return <section className="space-y-2" aria-label="Источники коинов">
+    <h2 className="text-sm font-semibold">Источники коинов</h2>
     <dl className="grid grid-cols-2 gap-2 text-xs">
       <div><dt>Тренировочные бонусы</dt><dd className="font-bold">{wallet.training}
         {wallet.training_debits > 0 && <span className="ml-1 font-normal text-muted-foreground">−{wallet.training_debits}</span>}
@@ -41,12 +41,12 @@ export function WalletBreakdown({ wallet }: { wallet: ResidentReferralSummary })
 export function ResidentInvitations({ wallet }: { wallet: ResidentReferralSummary }) {
   const [message, setMessage] = useState('');
   const url = wallet.code ? `https://kempclub.pro/join?ref=${encodeURIComponent(wallet.code)}` : null;
-  const invite = async () => {
+  const invite = async (share: boolean) => {
     if (!url) return;
     setMessage('');
     const text = wallet.invite_text || 'Приглашаю тебя в КЭМП.';
     try {
-      if (navigator.share) await navigator.share({ title: 'Приглашение в КЭМП', text, url });
+      if (share && navigator.share) await navigator.share({ title: 'Приглашение в КЭМП', text, url });
       else {
         await navigator.clipboard.writeText(`${text}\n${url}`);
         setMessage('Приглашение скопировано');
@@ -56,7 +56,7 @@ export function ResidentInvitations({ wallet }: { wallet: ResidentReferralSummar
     }
   };
 
-  return <section className="photo-glass space-y-3 p-3" aria-label="Мои приглашения">
+  return <section className="photo-glass space-y-3 rounded-lg border bg-card p-3" aria-label="Мои приглашения">
     <h2 className="text-sm font-bold">Мои приглашения</h2>
     <dl className="grid grid-cols-2 gap-2 text-xs">
       <div><dt>Заявок</dt><dd className="font-bold">{wallet.total}</dd></div>
@@ -67,7 +67,10 @@ export function ResidentInvitations({ wallet }: { wallet: ResidentReferralSummar
     {wallet.enabled && url ? <>
       <input readOnly value={url} aria-label="Персональная реферальная ссылка" onFocus={event => event.currentTarget.select()}
         className="w-full rounded-md border border-border bg-transparent px-2 py-1 text-xs" />
-      <Button size="sm" type="button" onClick={() => void invite()}>Пригласить в КЭМП</Button>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" type="button" variant="outline" onClick={() => void invite(false)}>Скопировать приглашение</Button>
+        <Button size="sm" type="button" onClick={() => void invite(true)}>Поделиться</Button>
+      </div>
       {message && <p role="status" className="text-xs text-muted-foreground">{message}</p>}
     </> : <p className="text-xs text-muted-foreground">{wallet.enabled ? 'Реферальная ссылка пока недоступна.' : 'Приглашения временно отключены.'}</p>}
   </section>;
