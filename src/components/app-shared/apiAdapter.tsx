@@ -60,8 +60,13 @@ async function currentUserId(): Promise<string> {
 }
 
 const webApi: CallApi = async <T,>(action: string, payload: Record<string, unknown> = {}) => {
+  const expected = payload.expected_account;
+  const checkAccount = async () => {
+    if (expected && (await supabase.auth.getSession()).data.session?.user.id !== expected) throw new Error('Сеанс изменился');
+  };
   const rpc = async (name: string, args?: Record<string, unknown>) => {
-    await currentUserId();
+    const userId = await currentUserId();
+    if (expected && userId !== expected) throw new Error('Сеанс изменился');
     // Метод привязываем к клиенту: без этого Supabase-клиент теряет
     // внутренний контекст (`this.rest`) и падает на "undefined is not an object".
     const callRpc = supabase.rpc.bind(supabase) as unknown as (
@@ -69,6 +74,7 @@ const webApi: CallApi = async <T,>(action: string, payload: Record<string, unkno
       params?: Record<string, unknown>,
     ) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
     const { data, error } = await callRpc(name, args);
+    await checkAccount();
     if (error) throw new Error(error.message);
     const result = data as Record<string, unknown> | null;
     if (!result || typeof result !== 'object') throw new Error('Пустой ответ сервера');
@@ -100,18 +106,15 @@ const webApi: CallApi = async <T,>(action: string, payload: Record<string, unkno
     }
     case 'get_schedule':
     case 'get_club_schedule': {
-      await currentUserId();
-      const { data, error } = await supabase.rpc('get_schedule_web', {
+      const data = await rpc('get_schedule_web', {
         p_days: typeof payload.days === 'number' ? payload.days : 90,
       });
-      if (error) throw new Error(error.message);
-      if (!data || typeof data !== 'object') throw new Error('Пустой ответ сервера');
       if (action === 'get_club_schedule') {
-        const response = data as { found?: boolean; status?: string; schedule?: { id: string }[]; error?: string };
-        if (!response.found) throw new Error(response.error ?? 'Расписание недоступно');
+        const response = data as { status?: string; schedule?: { id: string }[] };
         if (!usesClubCalendar(response.status)) throw new Error('Расписание клуба доступно только резидентам');
         const { data: clubEvents, error: clubError } = await supabase
           .from('schedules').select('id, club_kind, booking_mode').eq('schedule_type', 'club').eq('is_active', true);
+        await checkAccount();
         if (clubError) throw new Error(clubError.message);
         const metadata = new Map((clubEvents ?? []).map(event => [event.id, event]));
         return { ...response, schedule: clubCalendarItems(response.schedule ?? [], (clubEvents ?? []).map(event => event.id))
@@ -132,11 +135,8 @@ const webApi: CallApi = async <T,>(action: string, payload: Record<string, unkno
       return data as T;
     }
     case 'get_paid_events': {
-      await currentUserId();
       // RPC появится только после применения sql/paid-bookings/up.sql
-      const { data, error } = await (supabase.rpc as unknown as (fn: string, args?: object) => Promise<{ data: unknown; error: { message: string } | null }>)('paid_events_web');
-      if (error) throw new Error(error.message);
-      return data as T;
+      return await rpc('paid_events_web') as T;
     }
     case 'paid_hold':
     case 'paid_report':
@@ -216,6 +216,9 @@ const webApi: CallApi = async <T,>(action: string, payload: Record<string, unkno
     case 'get_rating': return await rpc('get_rating_web') as T;
     case 'get_resident_rating': return await rpc('get_resident_rating_web') as T;
     case 'get_resident_rewards': return await rpc('get_resident_rewards_web') as T;
+    case 'get_resident_dashboard': return await rpc('get_resident_dashboard_web') as T;
+    case 'get_resident_schedule_history': return await rpc('get_resident_schedule_history_web') as T;
+    case 'set_resident_goal': return await rpc('set_resident_goal_web', { p_reward_id: payload.reward_id ?? null }) as T;
     case 'get_intensive_history': return await rpc('get_intensive_history_web') as T;
     case 'get_profile': return await rpc('get_profile_web') as T;
     case 'update_profile': return await rpc('update_profile_web', {

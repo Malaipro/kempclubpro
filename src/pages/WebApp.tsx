@@ -5,13 +5,13 @@ import { Loader2 } from 'lucide-react';
 import { WebAppShell } from '@/components/web-app/WebAppShell';
 
 const WebApp: React.FC = () => {
-  const [authed, setAuthed] = useState<boolean | null>(null);
+  const [account, setAccount] = useState<string | false | null>(null);
 
   useEffect(() => {
     let mounted = true;
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (mounted) setAuthed(!!session);
+      if (mounted) setAccount(session?.user.id ?? false);
     });
 
     supabase.auth.getSession().then(({ data }) => {
@@ -22,13 +22,13 @@ const WebApp: React.FC = () => {
         if (!sessionStorage.getItem('kamp_tab_active')) {
           localStorage.removeItem('kamp_session_temporary');
           supabase.auth.signOut().then(() => {
-            if (mounted) setAuthed(false);
+            if (mounted) setAccount(false);
           });
           return;
         }
       }
       if (data.session) sessionStorage.setItem('kamp_tab_active', '1');
-      setAuthed(!!data.session);
+      setAccount(data.session?.user.id ?? false);
     });
 
     return () => {
@@ -37,7 +37,7 @@ const WebApp: React.FC = () => {
     };
   }, []);
 
-  if (authed === null) {
+  if (account === null) {
     return (
       <div className="web-app-theme min-h-screen flex items-center justify-center bg-background text-foreground">
         <Loader2 className="w-6 h-6 animate-spin text-primary" />
@@ -45,9 +45,9 @@ const WebApp: React.FC = () => {
     );
   }
 
-  if (!authed) return <Navigate to="/app/login" replace />;
+  if (!account) return <Navigate to="/app/login" replace />;
 
-  return <WebAppShell />;
+  return <WebAppShell key={account} account={account} />;
 };
 
 export default WebApp;

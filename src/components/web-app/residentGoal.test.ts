@@ -4,6 +4,9 @@ import { goalProgress, selectGoal, previewRewards } from './residentGoal';
 
 const shirt = previewRewards[0];
 describe('resident goal mock rules', () => {
+  it('не показывает отрицательное заполнение при отрицательном балансе', () => {
+    assert.deepEqual(goalProgress(-20, shirt), { current: 0, remaining: 520, enough: false });
+  });
   it('380 of 500 leaves 120 coins', () => {
     assert.deepEqual(goalProgress(380, shirt), { current: 380, remaining: 120, enough: false });
   });

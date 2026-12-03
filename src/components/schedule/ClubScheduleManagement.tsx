@@ -351,6 +351,7 @@ export const ClubScheduleManagement: React.FC<{ previewApi?: ClubSchedulePreview
         });
       } else if (saveRoute === 'atomic' && paidCheck?.ok) {
         // Одна серверная транзакция: событие и оплата сохраняются вместе или не сохраняются вовсе
+        // Вид и неделя бесплатной тренировки назначаются на schedules и здесь, и в обычном пути.
         const v = paidCheck.value;
         const paid = v.mode === 'paid' ? v : null;
         const { data, error } = await paidRpc('paid_event_save', {
@@ -416,9 +417,12 @@ export const ClubScheduleManagement: React.FC<{ previewApi?: ClubSchedulePreview
       setRecurrencePreview(null);
     } catch (err) {
       console.error('Error saving schedule:', err);
+      const message = err && typeof err === 'object' && 'message' in err ? String(err.message) : 'Не удалось сохранить мероприятие';
       toast({
         title: 'Ошибка',
-        description: err instanceof Error ? err.message : 'Не удалось сохранить мероприятие',
+        description: /event_has_confirmed_attendance|event_kind_mismatch/.test(message)
+          ? 'У тренировки есть подтверждённая история. Вид и исходную неделю зачёта менять нельзя.'
+          : message,
         variant: 'destructive',
       });
     } finally {

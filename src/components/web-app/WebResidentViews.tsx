@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useAppApi } from '@/components/app-shared/apiAdapter';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { useResidentQuery } from './useResidentQuery';
 
 const Header = ({ title, subtitle }: { title: string; subtitle?: string }) => (
   <header className="app-section-header px-4 pb-6 pt-8 text-center">
@@ -30,14 +31,16 @@ const fmt = (d?: string | null) => (d ? new Date(d).toLocaleDateString('ru-RU') 
 
 interface ResidentRating { entries?: { user_id: string; display_name: string | null; total_points: number; position: number; is_me: boolean }[] | null; my_position?: number | null }
 
-export const WebResidentRatingView = () => {
-  const { data, error, load } = useLoad<ResidentRating>('get_resident_rating');
+export const WebResidentRatingView = ({ account }: { account: string }) => {
+  const { callApi } = useAppApi();
+  const { data, error, refetch } = useResidentQuery<ResidentRating>(callApi, account, 'get_resident_rating');
   const entries = data?.entries ?? [];
   return (
     <div>
       <Header title="Рейтинг резидентов" subtitle={data?.my_position ? `Ваше место: ${data.my_position}` : undefined} />
       <div className="space-y-2 p-4">
-        {!data ? <State error={error} retry={load} /> : entries.length === 0 ? <p className="py-12 text-center text-sm text-muted-foreground">Нет данных</p> : entries.map((e) => (
+        {data && <p className="text-sm text-muted-foreground">В рейтинге учитываются баллы интенсива и резидента.</p>}
+        {!data ? <State error={error?.message ?? null} retry={() => void refetch()} /> : entries.length === 0 ? <p className="py-12 text-center text-sm text-muted-foreground">Нет данных</p> : entries.map((e) => (
           <Card key={e.user_id} className={e.is_me ? 'border-primary' : ''}>
             <CardContent className="flex items-center gap-3 p-3">
               <span className="w-8 text-center font-bold text-primary">{e.position}</span>
