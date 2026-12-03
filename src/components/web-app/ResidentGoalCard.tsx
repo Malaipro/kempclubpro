@@ -26,7 +26,7 @@ export function ResidentGoalCard({ balance, reward, catalog, onSelect, onShop, p
       <p className="text-xs text-muted-foreground">Стоимость: {reward.cost} коинов</p>
       {progress.enough ? <p className="mt-2 flex items-center gap-2 text-sm font-semibold"><CheckCircle2 className="h-4 w-4" />Коинов хватает</p>
         : <p className="mt-1 text-xs">{balance} из {reward.cost} коинов · осталось {progress.remaining}</p>}
-      <progress className="resident-goal-progress mt-2 block h-2 w-full accent-primary" value={reward.cost === 0 ? 1 : progress.current} max={Math.max(1, reward.cost)} aria-label={`Прогресс цели: ${progress.current} из ${reward.cost}`} />
+      <progress className="resident-goal-progress mt-2" value={reward.cost === 0 ? 1 : progress.current} max={Math.max(1, reward.cost)} aria-label={`Прогресс цели: ${progress.current} из ${reward.cost}`} />
       {reward.condition && <p className="mt-2 whitespace-pre-wrap text-xs text-muted-foreground">{reward.condition}</p>}
       {progress.enough && <p className="mt-1 text-xs text-muted-foreground">Условия получения проверяются отдельно при заказе.</p>}
     </> : <>
