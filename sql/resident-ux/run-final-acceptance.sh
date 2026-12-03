@@ -10,13 +10,20 @@ cleanup() {
 trap cleanup EXIT
 initdb -U postgres -D "$pg_root/data" -A trust --no-locale -E UTF8 >/dev/null
 pg_ctl -D "$pg_root/data" -o "-k $pg_root -c listen_addresses=''" -l "$pg_root/postgres.log" start -w >/dev/null
+acceptance_seed=()
+acceptance_post=()
+if [[ ${1:-} != --security ]]; then
+  acceptance_seed=(-f sql/resident-ux/test-legacy-week-seed.sql)
+  acceptance_post=(-f sql/resident-ux/test-legacy-week.sql)
+fi
 db=(psql -X -h "$pg_root" -U postgres -d postgres -v ON_ERROR_STOP=1)
 "${db[@]}" -f sql/club-recurring/schema-fixture.sql -f sql/resident-dashboard/test-fixture.sql \
   -f sql/resident-checkins-request/up.sql -f sql/club-recurring/up.sql \
   -f sql/resident-rewards/test-fixture.sql -f sql/resident-rewards/up.sql \
   -f sql/resident-rewards/coin-balance-access-up.sql -f sql/resident-dashboard/up.sql \
   -f sql/resident-rewards/training-award-null-up.sql \
-  -f sql/resident-ux/test-legacy-week-seed.sql -f sql/resident-ux/up.sql -f sql/resident-ux/test-legacy-week.sql \
+  ${acceptance_seed[@]+"${acceptance_seed[@]}"} \
+  -f sql/resident-ux/up.sql ${acceptance_post[@]+"${acceptance_post[@]}"} \
   -f sql/resident-ux/test-referrals-fixture.sql
 {
   sed -n '/^CREATE OR REPLACE FUNCTION public.normalize_phone(/,/^\$function\$/p' migration-mira-v5/migrations/04_functions.sql
@@ -24,10 +31,20 @@ db=(psql -X -h "$pg_root" -U postgres -d postgres -v ON_ERROR_STOP=1)
   sed -n '/^CREATE OR REPLACE FUNCTION public.enroll_application(/,/^\$function\$/p' migration-mira-v5/migrations/04_functions.sql
   echo ';'
   sed -n '/^CREATE OR REPLACE FUNCTION public.generate_referral_code(/,/^\$\$;/p' supabase/migrations/20260504103359_bd34ad31-05c7-4b3f-a024-f61cc94fa0d7.sql
+  sed -n '/^CREATE OR REPLACE FUNCTION public.ensure_referral_code(/,/^\$\$;/p' supabase/migrations/20260504103359_bd34ad31-05c7-4b3f-a024-f61cc94fa0d7.sql
   sed -n '/^CREATE OR REPLACE FUNCTION public.confirm_referral_lead(/,/^\$\$;/p' supabase/migrations/20260504103359_bd34ad31-05c7-4b3f-a024-f61cc94fa0d7.sql
   sed -n '/^CREATE OR REPLACE FUNCTION public.admin_confirm_referral(/,/^\$\$;/p' supabase/migrations/20260610101939_a8738c62-3fa5-410b-9f2d-bd03d0ef14ac.sql
   sed -n '/^CREATE OR REPLACE FUNCTION public.link_telegram_lead_to_profile(/,/^\$\$;/p' supabase/migrations/20260624120000_link_telegram_lead_to_profile.sql
 } | "${db[@]}"
+if [[ ${1:-} == --security ]]; then
+  "${db[@]}" -f sql/resident-ux/test-referral-security-fixture.sql \
+    -f sql/resident-ux/referrals-up.sql -f sql/resident-ux/referrals-down.sql \
+    -c "SELECT public.test_expect(NOT has_any_column_privilege('anon','public.referral_leads','INSERT')
+      AND EXISTS (SELECT FROM pg_trigger WHERE tgname='trg_guard_referral_profile' AND tgrelid='public.profiles'::regclass),
+      'empty SQL rollback keeps profile guard and public INSERT closed')" \
+    -f sql/resident-ux/referrals-up.sql -f sql/resident-ux/test-referral-security.sql
+  exit
+fi
 "${db[@]}" -f sql/resident-ux/referrals-up.sql -f sql/resident-ux/referrals-down.sql \
   -c "SELECT public.test_expect(to_regprocedure('public.get_resident_referral_summary_web()') IS NULL, 'empty referral SQL rollback restores previous API')" \
   -f sql/resident-ux/referrals-up.sql -f sql/resident-ux/test-referral-acceptance.sql

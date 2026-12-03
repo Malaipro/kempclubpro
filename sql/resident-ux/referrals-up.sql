@@ -395,4 +395,123 @@ GRANT EXECUTE ON FUNCTION public.get_resident_referral_summary_web(),
   public.admin_get_paid_intensive_referral_candidate(uuid), public.admin_confirm_paid_intensive_referral(uuid,uuid),
   public.admin_reverse_paid_intensive_referral(uuid,text) TO authenticated;
 
+-- Keep the identity guard independent of the referral ledger's empty-only rollback.
+CREATE SCHEMA IF NOT EXISTS resident_referral_access;
+REVOKE ALL ON SCHEMA resident_referral_access FROM PUBLIC, anon, authenticated, service_role;
+
+CREATE OR REPLACE FUNCTION resident_referral_access.guard_profile()
+RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
+DECLARE
+  v_client boolean := current_user IN ('anon','authenticated');
+  v_request_role text := current_setting('role', true);
+BEGIN
+  -- SET ROLE identifies the Data API caller even inside older SECURITY DEFINER functions.
+  IF NOT v_client AND v_request_role NOT IN ('anon','authenticated') THEN RETURN NEW; END IF;
+  IF auth.uid() IS NOT NULL AND public.is_admin(auth.uid()) THEN RETURN NEW; END IF;
+
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.user_id IS DISTINCT FROM auth.uid()
+       OR NEW.approved IS TRUE OR COALESCE(NEW.participant_status::text, 'intensive_active') <> 'intensive_active'
+       OR NEW.current_stream_id IS NOT NULL OR NULLIF(NEW.referral_code,'') IS NOT NULL THEN
+      RAISE EXCEPTION 'protected_referral_profile_fields' USING ERRCODE = '42501';
+    END IF;
+  ELSIF NEW.user_id IS DISTINCT FROM OLD.user_id
+     OR NEW.participant_status IS DISTINCT FROM OLD.participant_status
+     OR NEW.approved IS DISTINCT FROM OLD.approved
+     OR NEW.current_stream_id IS DISTINCT FROM OLD.current_stream_id
+     OR (NEW.referral_code IS DISTINCT FROM OLD.referral_code AND (
+       v_client OR OLD.user_id IS DISTINCT FROM auth.uid()
+       OR OLD.approved IS DISTINCT FROM true OR OLD.participant_status::text IS DISTINCT FROM 'club_resident'
+       OR NULLIF(OLD.referral_code,'') IS NOT NULL
+       OR NOT COALESCE(NEW.referral_code ~ '^[A-F0-9]{8}$', false)
+     )) THEN
+    RAISE EXCEPTION 'protected_referral_profile_fields' USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_guard_referral_profile ON public.profiles;
+CREATE TRIGGER trg_guard_referral_profile BEFORE INSERT OR UPDATE ON public.profiles
+FOR EACH ROW EXECUTE FUNCTION resident_referral_access.guard_profile();
+
+CREATE OR REPLACE FUNCTION public.ensure_referral_code(_user_id uuid)
+RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE v_code text;
+BEGIN
+  IF auth.uid() IS NULL OR _user_id IS NULL
+     OR (auth.uid() <> _user_id AND NOT COALESCE(public.is_admin(auth.uid()), false)) THEN
+    RAISE EXCEPTION 'forbidden' USING ERRCODE = '42501';
+  END IF;
+  SELECT p.referral_code INTO v_code FROM public.profiles p
+  WHERE p.user_id = _user_id AND p.participant_status = 'club_resident' AND p.approved
+  FOR UPDATE;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  IF NULLIF(v_code,'') IS NULL THEN
+    UPDATE public.profiles SET referral_code = public.generate_referral_code()
+    WHERE user_id = _user_id RETURNING referral_code INTO v_code;
+  END IF;
+  RETURN v_code;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.ensure_referral_code(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.ensure_referral_code(uuid) TO authenticated;
+
+-- Do not let the old table endpoint write a row. It accepts only the old form's
+-- columns, runs the canonical RPC, and discards the original INSERT.
+CREATE FUNCTION resident_referral_private.bridge_legacy_submit()
+RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
+BEGIN
+  IF current_user NOT IN ('anon','authenticated') THEN RETURN NEW; END IF;
+  IF NEW.status IS DISTINCT FROM 'new' OR NEW.bonus_awarded IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'invalid_legacy_referral_submission' USING ERRCODE = '42501';
+  END IF;
+  PERFORM public.submit_resident_referral(NEW.referral_code, NEW.name, NEW.phone, NEW.telegram, NEW.comment);
+  RETURN NULL;
+END;
+$$;
+
+CREATE FUNCTION resident_referral_private.guard_lead_update()
+RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
+BEGIN
+  IF current_user IN ('anon','authenticated') AND (
+    NOT COALESCE(public.is_admin(auth.uid()), false)
+    OR (to_jsonb(NEW) - 'status') IS DISTINCT FROM (to_jsonb(OLD) - 'status')
+    OR NEW.status NOT IN ('in_progress','rejected','contacted')
+  ) THEN
+    RAISE EXCEPTION 'protected_referral_lead_fields' USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP POLICY IF EXISTS "Anyone can submit referral lead with valid code" ON public.referral_leads;
+REVOKE INSERT ON public.referral_leads FROM PUBLIC, anon, authenticated;
+DO $$
+DECLARE v_columns text;
+BEGIN
+  SELECT string_agg(quote_ident(attname), ',') INTO v_columns FROM pg_attribute
+  WHERE attrelid = 'public.referral_leads'::regclass AND attnum > 0 AND NOT attisdropped;
+  EXECUTE format('REVOKE INSERT (%s) ON public.referral_leads FROM PUBLIC, anon, authenticated', v_columns);
+END;
+$$;
+
+GRANT INSERT (referrer_user_id,referral_code,name,phone,telegram,comment,status,bonus_awarded)
+ON public.referral_leads TO anon, authenticated;
+CREATE TRIGGER trg_bridge_legacy_referral_submit BEFORE INSERT ON public.referral_leads
+FOR EACH ROW EXECUTE FUNCTION resident_referral_private.bridge_legacy_submit();
+CREATE TRIGGER trg_guard_referral_lead_update BEFORE UPDATE ON public.referral_leads
+FOR EACH ROW EXECUTE FUNCTION resident_referral_private.guard_lead_update();
+
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT FROM pg_attribute a CROSS JOIN (VALUES ('anon'),('authenticated')) AS r(name)
+    WHERE a.attrelid = 'public.referral_leads'::regclass AND a.attnum > 0 AND NOT a.attisdropped
+      AND a.attname NOT IN ('referrer_user_id','referral_code','name','phone','telegram','comment','status','bonus_awarded')
+      AND has_column_privilege(r.name, a.attrelid, a.attnum, 'INSERT')
+  ) THEN RAISE EXCEPTION 'Unexpected inherited referral INSERT privileges'; END IF;
+END;
+$$;
+
 COMMIT;

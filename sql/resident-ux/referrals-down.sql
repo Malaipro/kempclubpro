@@ -17,6 +17,13 @@ BEGIN
   END LOOP;
 END;
 $$;
+-- Empty financial rollback leaves profile protection and removes public table ingress.
+REVOKE INSERT (referrer_user_id,referral_code,name,phone,telegram,comment,status,bonus_awarded)
+ON public.referral_leads FROM anon, authenticated;
+DROP TRIGGER trg_bridge_legacy_referral_submit ON public.referral_leads;
+DROP TRIGGER trg_guard_referral_lead_update ON public.referral_leads;
+DROP FUNCTION resident_referral_private.bridge_legacy_submit();
+DROP FUNCTION resident_referral_private.guard_lead_update();
 DROP TRIGGER trg_resident_referral_guard_ledger ON public.coin_transactions;
 DROP FUNCTION public.submit_resident_referral(text,text,text,text,text);
 DROP FUNCTION public.get_resident_referral_summary_web();
