@@ -12,7 +12,7 @@ export type ResidentDashboard = {
   totals: Record<TrainingKind | 'total', number>;
   streak: number;
   full_weeks: number;
-  awards: { training_count: number; week_points: number; week_coins: number };
+  awards: { training_count: number; week_points: number; week_coins: number; event_count?: number; event_points?: number; event_coins?: number };
   catalog: GoalReward[];
   goal_id: string | null;
 };

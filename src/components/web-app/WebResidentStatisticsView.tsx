@@ -20,7 +20,7 @@ type AwardHistory = {
     id: string;
     title: string | null;
     week_start: string | null;
-    award_kind: 'training' | 'week_full';
+    award_kind: 'training' | 'week_full' | 'club_event';
     history: { at: string; points: number | null; coins: number | null }[];
   }[];
 };
@@ -113,6 +113,15 @@ export function WebResidentStatisticsView({ account, onNavigate }: {
         </section>
       </CardContent></Card>
 
+      {data?.awards.event_count !== undefined && <Card><CardContent className="space-y-2 p-4">
+        <h2 className="text-sm font-semibold">Клубные мероприятия</h2>
+        <dl className="grid grid-cols-3 gap-2 text-xs">
+          <div><dt>Посещено</dt><dd className="font-bold">{data.awards.event_count}</dd></div>
+          <div><dt>Баллы</dt><dd className="font-bold">{data.awards.event_points}</dd></div>
+          <div><dt>Коины</dt><dd className="font-bold">{data.awards.event_coins}</dd></div>
+        </dl>
+      </CardContent></Card>}
+
       {referrals.data && <Card><CardContent className="p-4"><WalletBreakdown wallet={referrals.data} /></CardContent></Card>}
       {referrals.data && <ResidentInvitations wallet={referrals.data} />}
       {data && <ResidentGoalCard balance={balance} catalog={data.catalog} reward={selectedReward}
@@ -141,13 +150,13 @@ export function WebResidentStatisticsView({ account, onNavigate }: {
       </details>
 
       <details className="space-y-2 rounded-lg border bg-card p-3">
-        <summary className="cursor-pointer text-sm font-semibold">История тренировочных наград</summary>
-        <p className="text-xs text-muted-foreground">Последние 50 наград, включая исправления и недельные бонусы.</p>
+        <summary className="cursor-pointer text-sm font-semibold">История наград за посещения</summary>
+        <p className="text-xs text-muted-foreground">Последние 50 наград за тренировки и мероприятия, включая исправления и недельные бонусы.</p>
         {!!awards.data && !awards.data.awards.length && <p className="text-sm text-muted-foreground">Начислений пока нет.</p>}
         {awards.data?.awards.map(award => <Card key={award.id}><CardContent className="space-y-2 p-3">
           <h3 className="text-sm font-semibold">{award.award_kind === 'week_full'
             ? `Недельный бонус${award.week_start ? ' с ' + weekDate(award.week_start) : ''}`
-            : award.title || 'Тренировка'}</h3>
+            : award.title || (award.award_kind === 'club_event' ? 'Клубное мероприятие' : 'Тренировка')}</h3>
           <ul className="space-y-1 text-xs">
             {award.history.map((entry, index) => <li key={index} className="flex justify-between gap-2">
               <span className="text-muted-foreground">{fmt(entry.at)} МСК</span>
