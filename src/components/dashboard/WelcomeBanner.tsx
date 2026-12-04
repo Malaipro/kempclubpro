@@ -10,13 +10,13 @@ import {
   MessageCircle,
   Dumbbell
 } from 'lucide-react';
-import { format } from 'date-fns';
-import { ru } from 'date-fns/locale';
-import { FIXED_TARGET_DATE } from '@/components/ContactForm';
+import { useIntensiveStart } from '@/hooks/useIntensiveStart';
+import { formatMoscowDay } from '@/lib/intensiveStart';
 
 interface WelcomeBannerProps {
   firstName?: string | null;
   profileData?: {
+    current_stream_id?: string | null;
     first_name?: string | null;
     last_name?: string | null;
     phone?: string | null;
@@ -30,7 +30,7 @@ interface WelcomeBannerProps {
 
 export const WelcomeBanner: React.FC<WelcomeBannerProps> = ({ firstName, profileData }) => {
   const name = firstName || 'Боец';
-  const startDate = format(FIXED_TARGET_DATE, 'd MMMM', { locale: ru });
+  const startDate = useIntensiveStart(profileData?.current_stream_id ?? null);
 
   // Profile completion checklist
   const checklistItems = [
@@ -59,8 +59,8 @@ export const WelcomeBanner: React.FC<WelcomeBannerProps> = ({ firstName, profile
                 Добро пожаловать в КЭМП, {name}! 🔥
               </h2>
               <p className="text-muted-foreground">
-                Интенсив стартует <span className="text-kamp-accent font-semibold">{startDate}</span>. 
-                Ниже — всё что нужно знать и подготовить до старта.
+                {startDate && <>Интенсив стартует <span className="text-kamp-accent font-semibold">{formatMoscowDay(startDate)}</span>. </>}
+                Ниже — всё что нужно знать и подготовить к участию.
               </p>
             </div>
           </div>

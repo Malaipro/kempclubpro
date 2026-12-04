@@ -3,16 +3,12 @@ import { AskQuestion } from './contact/AskQuestion';
 import { CountdownTimer } from './contact/CountdownTimer';
 import { CourseInfo } from './contact/CourseInfo';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { supabase } from '@/integrations/supabase/client';
-import { format } from 'date-fns';
-import { ru } from 'date-fns/locale';
+import { useIntensiveStart } from '@/hooks/useIntensiveStart';
+import { formatMoscowDay } from '@/lib/intensiveStart';
 import { toast } from 'sonner';
 import { captureRefFromUrl, getStoredRefCode } from '@/lib/refCapture';
 import { captureUtmFromUrl, getStoredUtm, type UtmData } from '@/lib/utmCapture';
 import { Loader2, Send, CheckCircle2 } from 'lucide-react';
-
-// Менять дату следующего запуска КЭМП здесь
-export const FIXED_TARGET_DATE = new Date('2026-11-02T00:00:00');
 
 const SUBMIT_URL = 'https://wfjvjvbjjxcgkaolkgdq.supabase.co/functions/v1/submit-application';
 
@@ -31,7 +27,7 @@ const formatPhone = (raw: string) => {
 
 export const ContactForm: React.FC = () => {
   const isMobile = useIsMobile();
-  const [startDate, setStartDate] = useState<Date | null>(null);
+  const startDate = useIntensiveStart();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [social, setSocial] = useState('');
@@ -50,32 +46,6 @@ export const ContactForm: React.FC = () => {
     setUtmData(getStoredUtm());
   }, []);
 
-
-  useEffect(() => {
-    const fetchActiveStream = async () => {
-      try {
-        const { data, error } = await supabase
-          .from('streams')
-          .select('start_date, is_active')
-          .order('is_active', { ascending: false })
-          .order('start_date', { ascending: true })
-          .limit(1)
-          .maybeSingle();
-        if (data && !error) setStartDate(new Date(data.start_date));
-        else setStartDate(new Date('2026-11-02T00:00:00'));
-      } catch (e) {
-        console.error('Error fetching active stream:', e);
-      }
-    };
-    fetchActiveStream();
-    const channel = supabase
-      .channel('streams-contactform')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'streams' }, () => fetchActiveStream())
-      .subscribe();
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, []);
 
   const scrollToContactForm = () => {
     document.getElementById('contact-form')?.scrollIntoView({ behavior: 'smooth' });
@@ -152,8 +122,7 @@ export const ContactForm: React.FC = () => {
   };
 
 
-  const effectiveDate = FIXED_TARGET_DATE;
-  const formattedDate = format(effectiveDate, 'd MMMM', { locale: ru });
+  const formattedDate = startDate ? formatMoscowDay(startDate) : null;
 
   return (
     <section id="contact" className="kamp-section bg-black text-white py-6 md:py-16">
@@ -279,14 +248,14 @@ export const ContactForm: React.FC = () => {
                 <h3 className={`${isMobile ? 'text-lg mb-3' : 'text-xl mb-6'} font-bold`}>Новый интенсив</h3>
                 {isMobile ? (
                   <p className="text-white/80 mb-4 text-sm whitespace-pre-line">
-                    Интенсив начинается {formattedDate}! Записывайся сейчас — количество мест ограничено!
+                    {formattedDate && `Интенсив начинается ${formattedDate}! `}Записывайся сейчас — количество мест ограничено!
                   </p>
                 ) : (
                   <p className="text-white/80 mb-8 whitespace-pre-line">
-                    Новый интенсив стартует {formattedDate}! Записывайся сейчас — количество мест ограничено, чтобы мы могли уделить внимание каждому участнику.
+                    {formattedDate && `Новый интенсив стартует ${formattedDate}! `}Записывайся сейчас — количество мест ограничено, чтобы мы могли уделить внимание каждому участнику.
                   </p>
                 )}
-                <CountdownTimer targetDate={effectiveDate} />
+                {startDate && <CountdownTimer targetTime={startDate.getTime()} />}
                 {!isMobile && <CourseInfo />}
               </div>
               <div className={`${isMobile ? 'p-4' : 'p-6'} bg-black/20 backdrop-blur-sm border-t border-white/10`}>

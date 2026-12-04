@@ -1,100 +1,36 @@
 
 import React, { useState, useEffect } from 'react';
 import { Timer } from 'lucide-react';
-import { supabase } from '@/integrations/supabase/client';
-
-type TimeLeft = {
-  days: number;
-  hours: number;
-  minutes: number;
-  seconds: number;
-};
+import { timeLeftUntil } from '@/lib/intensiveStart';
 
 interface CountdownTimerProps {
-  targetDate?: Date;
+  targetTime: number;
 }
 
-export const CountdownTimer: React.FC<CountdownTimerProps> = ({ targetDate }) => {
-  const [timeLeft, setTimeLeft] = useState<TimeLeft>({
-    days: 0,
-    hours: 0,
-    minutes: 0,
-    seconds: 0,
-  });
-  const [streamStartDate, setStreamStartDate] = useState<Date | null>(null);
-
-  // Fetch active stream start date and subscribe to changes
-  useEffect(() => {
-    const fetchActiveStream = async () => {
-      try {
-        const { data, error } = await supabase
-          .from('streams')
-          .select('start_date, name')
-          .eq('is_active', true)
-          .maybeSingle();
-
-        if (data && !error) {
-          setStreamStartDate(new Date(data.start_date));
-        }
-      } catch (error) {
-        console.error('Error fetching active stream:', error);
-      }
-    };
-
-    fetchActiveStream();
-
-    // Subscribe to real-time changes in streams table
-    const streamsSubscription = supabase
-      .channel('streams-changes')
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'streams'
-        },
-        (payload) => {
-          console.log('Stream data changed:', payload);
-          fetchActiveStream(); // Refetch active stream when any stream changes
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(streamsSubscription);
-    };
-  }, []);
+export const CountdownTimer: React.FC<CountdownTimerProps> = ({ targetTime }) => {
+  const [now, setNow] = useState(Date.now);
 
   useEffect(() => {
-    // Use provided targetDate, fetched streamStartDate, or fallback to default date
-    const calculatedTargetDate = targetDate || streamStartDate || new Date('2026-11-02T00:00:00');
-    
-    const interval = setInterval(() => {
-      const now = new Date();
-      const difference = calculatedTargetDate.getTime() - now.getTime();
-      
-      if (difference <= 0) {
-        clearInterval(interval);
-        setTimeLeft({ days: 0, hours: 0, minutes: 0, seconds: 0 });
-        return;
-      }
-      
-      const days = Math.floor(difference / (1000 * 60 * 60 * 24));
-      const hours = Math.floor((difference % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-      const minutes = Math.floor((difference % (1000 * 60 * 60)) / (1000 * 60));
-      const seconds = Math.floor((difference % (1000 * 60)) / 1000);
-      
-      setTimeLeft({ days, hours, minutes, seconds });
+    const currentTime = Date.now();
+    setNow(currentTime);
+    if (currentTime >= targetTime) return;
+
+    const timer = window.setInterval(() => {
+      const currentTime = Date.now();
+      setNow(currentTime);
+      if (currentTime >= targetTime) window.clearInterval(timer);
     }, 1000);
-    
-    return () => clearInterval(interval);
-  }, [targetDate, streamStartDate]);
+    return () => window.clearInterval(timer);
+  }, [targetTime]);
+
+  if (now >= targetTime) return null;
+  const timeLeft = timeLeftUntil(targetTime, now);
 
   return (
     <div className="mb-8">
       <p className="text-white/80 mb-2 flex items-center">
         <Timer size={16} className="mr-2" />
-        До начала интенсива:
+        До даты старта (МСК):
       </p>
       <div className="grid grid-cols-4 gap-2 text-center">
         <div className="bg-white/10 backdrop-blur-sm rounded-lg p-3">
