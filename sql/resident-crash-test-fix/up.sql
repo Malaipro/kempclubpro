@@ -14,6 +14,13 @@ BEGIN
     IF NEW.booking_mode IS DISTINCT FROM 'paid' AND OLD.booking_mode IS DISTINCT FROM 'paid' THEN RETURN NEW; END IF;
     IF NEW.club_kind IS DISTINCT FROM OLD.club_kind THEN RETURN NEW; END IF;
     IF NEW.title IS NOT DISTINCT FROM OLD.title THEN RETURN NEW; END IF;
+
+    -- Clear the previous event kind when the form switches to a training.
+    -- The following classifier assigns the kind and week only for free training.
+    IF NEW.title IN ('BJJ', 'БЖЖ', 'ОФП', 'Кикбоксинг') THEN
+      NEW.club_kind := NULL;
+      RETURN NEW;
+    END IF;
   ELSE
     IF NEW.booking_mode IS DISTINCT FROM 'paid' THEN RETURN NEW; END IF;
     IF NEW.club_kind IS NOT NULL THEN RETURN NEW; END IF;
