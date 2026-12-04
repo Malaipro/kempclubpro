@@ -16,7 +16,8 @@ type Choice = 'keep' | 'present' | 'absent';
 
 const KINDS: [string, string][] = [
   ['training_bjj', 'Тренировка БЖЖ (Пн)'], ['training_ofp', 'Тренировка ОФП (Ср)'], ['training_kick', 'Тренировка кикбоксинг (Пт)'],
-  ['banya', 'Баня'], ['sport', 'Спорт'], ['excursion', 'Экскурсия к резиденту'], ['lecture', 'Лекция'],
+  ['club_meeting', 'Встреча клуба'], ['banya', 'Баня'], ['sport', 'Спортивное мероприятие'],
+  ['excursion', 'Визит к резиденту'], ['lecture', 'Лекция'],
   ['mastermind', 'Мастермайнд'], ['crash_test', 'Краш-тест'], ['other', 'Другое'],
 ];
 
@@ -72,7 +73,7 @@ export const FounderAttendancePanel: React.FC<{ scheduleId: string; attendanceRp
         <Input type="date" aria-label="Неделя зачёта (для переноса)" value={anchor} onChange={e => setAnchor(e.target.value)} />
         <Button type="button" variant="outline" size="sm" onClick={() => void saveKind()}>Сохранить вид</Button>
       </div>
-      {!data.club_kind && <p className="text-xs text-muted-foreground">Без вида событие не попадёт в недельную цель резидентов.</p>}
+      {!data.club_kind && <p className="text-xs text-muted-foreground">Выберите вид события для учёта наград.</p>}
       {data.participants.map(p => {
         const st = attendanceStatus(p);
         const c = choice[p.user_id] ?? 'keep';

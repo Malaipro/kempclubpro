@@ -28,6 +28,7 @@ const SOURCE_LABELS: Record<string, string> = {
   training_attendance: 'Тренировка',
   lecture_attendance: 'Лекция',
   event_participation: 'Событие',
+  resident_club_event: 'Клубное мероприятие',
   homework_submit: 'Сдача ДЗ',
   homework_accept: 'Приём ДЗ',
   cooper_test: 'Тест Купера',
