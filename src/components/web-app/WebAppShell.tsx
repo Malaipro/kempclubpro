@@ -186,7 +186,7 @@ const WebAppInner: React.FC<{ account: string }> = ({ account }) => {
           ) : activeSection === 'journal' ? (
             <WebJournalView />
           ) : activeSection === 'shop' ? (
-            <WebShopView />
+            <WebShopView showResidentRewardRules={residentAccount !== null} />
           ) : activeSection === 'challenges' ? (
             <WebChallengesView />
           ) : activeSection === 'mastermind_personal' ? (

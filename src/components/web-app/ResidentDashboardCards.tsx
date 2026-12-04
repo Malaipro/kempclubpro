@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import type { GoalReward } from './residentGoal';
 import { TRAINING_KINDS, TRAINING_LABELS, type TrainingKind } from './residentCheckins';
 import { useResidentQuery } from './useResidentQuery';
+import { ResidentRewardRulesDialog } from './ResidentRewardRulesDialog';
 
 export type ResidentDashboard = {
   activity_start: string;
@@ -55,5 +56,6 @@ export function ResidentDashboardCards({ account, onNavigate }: {
     </> : dashboard.error
       ? <p className="text-xs">Прогресс недоступен. <Button variant="link" onClick={() => void dashboard.refetch()}>Повторить</Button></p>
       : <p className="text-xs text-muted-foreground">Загружаем прогресс…</p>}
+    <ResidentRewardRulesDialog />
   </section>;
 }
