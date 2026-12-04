@@ -168,13 +168,8 @@ BEGIN
   END IF;
 
   v_action := CASE WHEN NOT p_attended THEN 'reverse' WHEN v_existing THEN 'restore' ELSE 'award' END;
-  IF v_coins <> 0 THEN
-    INSERT INTO public.coin_transactions(user_id,amount,reason,source_type,source_id,created_by)
-    VALUES (p_user_id,v_coins,CASE v_action WHEN 'reverse' THEN 'Сторно награды за клубное мероприятие'
-      WHEN 'restore' THEN 'Восстановление награды за клубное мероприятие' ELSE 'Посещение клубного мероприятия' END,
-      'resident_club_event',gen_random_uuid(),p_actor)
-    RETURNING id INTO v_tx;
-  END IF;
+  IF v_coins <> 0 THEN v_tx := gen_random_uuid(); END IF;
+  IF NOT v_existing THEN v_award.id := gen_random_uuid(); END IF;
 
   v_entry := jsonb_build_array(jsonb_build_object('at',now(),'by',p_actor,'action',v_action,
     'points',v_points,'coins',v_coins,'tx_id',v_tx,'origin',p_origin,'club_kind',v_kind));
@@ -186,8 +181,16 @@ BEGIN
       updated_at=now(),history=history||v_entry
     WHERE id=v_award.id;
   ELSE
-    INSERT INTO public.resident_reward_awards(user_id,schedule_id,award_kind,points,coins,created_by,history)
-    VALUES (p_user_id,p_schedule_id,'club_event',v_points,v_coins,p_actor,v_entry);
+    INSERT INTO public.resident_reward_awards(id,user_id,schedule_id,award_kind,points,coins,created_by,history)
+    VALUES (v_award.id,p_user_id,p_schedule_id,'club_event',v_points,v_coins,p_actor,v_entry);
+  END IF;
+
+  -- Reserve the exact transaction in award history before writing the wallet.
+  IF v_tx IS NOT NULL THEN
+    INSERT INTO public.coin_transactions(id,user_id,amount,reason,source_type,source_id,created_by)
+    VALUES (v_tx,p_user_id,v_coins,CASE v_action WHEN 'reverse' THEN 'Сторно награды за клубное мероприятие'
+      WHEN 'restore' THEN 'Восстановление награды за клубное мероприятие' ELSE 'Посещение клубного мероприятия' END,
+      'resident_club_event',v_award.id,p_actor);
   END IF;
   RETURN jsonb_build_object('changed',true,'points_delta',v_points,'coins_delta',v_coins);
 END;
@@ -236,6 +239,16 @@ $patch$;
 CREATE FUNCTION public._resident_preserve_club_event_award()
 RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
+  IF TG_OP IN ('INSERT','UPDATE') AND NEW.award_kind='club_event' THEN
+    IF current_user IN ('anon','authenticated','service_role') THEN
+      RAISE EXCEPTION 'club_event_award_requires_confirmation' USING ERRCODE='42501';
+    END IF;
+    IF TG_OP='INSERT' THEN RETURN NEW; END IF;
+    IF OLD.award_kind<>'club_event' THEN
+      RAISE EXCEPTION 'club_event_reward_snapshot_immutable' USING ERRCODE='23514';
+    END IF;
+  ELSIF TG_OP='INSERT' THEN RETURN NEW;
+  END IF;
   IF OLD.award_kind <> 'club_event' THEN
     IF TG_OP='DELETE' THEN RETURN OLD; END IF;
     RETURN NEW;
@@ -251,8 +264,65 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-CREATE TRIGGER trg_resident_preserve_club_event_award BEFORE UPDATE OR DELETE ON public.resident_reward_awards
+CREATE TRIGGER trg_resident_preserve_club_event_award BEFORE INSERT OR UPDATE OR DELETE ON public.resident_reward_awards
 FOR EACH ROW EXECUTE FUNCTION public._resident_preserve_club_event_award();
+
+-- Check both sides of the link. A caller of a generic coin RPC cannot
+-- reserve an audit entry, and the same reserved transaction ID is unique.
+CREATE FUNCTION public._resident_guard_club_event_coins()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  IF TG_OP IN ('UPDATE','DELETE') AND OLD.source_type='resident_club_event' THEN
+    RAISE EXCEPTION 'club_event_coin_operation_is_immutable' USING ERRCODE='42501';
+  END IF;
+  IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+
+  IF NEW.source_type='resident_club_event' THEN
+    IF TG_OP<>'INSERT' OR NEW.rule_id IS NOT NULL OR NEW.amount=0 OR NEW.created_by IS NULL
+      OR NOT EXISTS (
+        SELECT FROM public.resident_reward_awards a
+        WHERE a.id=NEW.source_id AND a.award_kind='club_event' AND a.user_id=NEW.user_id
+          AND a.history @> jsonb_build_array(jsonb_build_object(
+            'tx_id',NEW.id,'coins',NEW.amount,'by',NEW.created_by))
+      ) THEN RAISE EXCEPTION 'club_event_coin_operation_requires_audit' USING ERRCODE='42501'; END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+CREATE TRIGGER trg_resident_guard_club_event_coins BEFORE INSERT OR UPDATE OR DELETE
+ON public.coin_transactions FOR EACH ROW EXECUTE FUNCTION public._resident_guard_club_event_coins();
+
+-- The trigger DDL holds the ledger write lock. Existing rows with this
+-- source precede the verified link and must be reconciled separately.
+DO $$
+BEGIN
+  IF EXISTS (SELECT FROM public.coin_transactions WHERE source_type='resident_club_event') THEN
+    RAISE EXCEPTION 'Existing resident_club_event coin operations require review before installation';
+  END IF;
+END;
+$$;
+
+CREATE FUNCTION public._resident_check_club_event_coin_audit()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE v_previous_length int := 0;
+BEGIN
+  IF TG_OP='UPDATE' THEN v_previous_length := jsonb_array_length(OLD.history); END IF;
+  IF EXISTS (
+    SELECT FROM jsonb_array_elements(NEW.history) WITH ORDINALITY AS audit(entry,position)
+    WHERE audit.position>v_previous_length AND audit.entry->'coins'<>'0'::jsonb
+      AND NOT EXISTS (
+        SELECT FROM public.coin_transactions tx
+        WHERE tx.id=(audit.entry->>'tx_id')::uuid AND tx.source_type='resident_club_event'
+          AND tx.source_id=NEW.id AND tx.user_id=NEW.user_id
+          AND to_jsonb(tx.amount)=audit.entry->'coins' AND to_jsonb(tx.created_by)=audit.entry->'by'
+      )
+  ) THEN RAISE EXCEPTION 'club_event_audit_requires_coin_operation' USING ERRCODE='23514'; END IF;
+  RETURN NULL;
+END;
+$$;
+CREATE CONSTRAINT TRIGGER trg_resident_check_club_event_coin_audit AFTER INSERT OR UPDATE
+ON public.resident_reward_awards DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
+WHEN (NEW.award_kind='club_event') EXECUTE FUNCTION public._resident_check_club_event_coin_audit();
 
 -- The existing rating and award history both consume this view. Training
 -- visits and the 3/3 calculation still use their separate training-only view.
@@ -291,7 +361,8 @@ REVOKE ALL ON public._resident_club_event_backfill_candidates FROM PUBLIC,anon,a
 REVOKE ALL ON FUNCTION public._resident_club_event_rate(text),
   public._resident_effective_club_event_kind(uuid,text),
   public._resident_apply_club_event_award(uuid,uuid,boolean,uuid,text),
-  public._resident_preserve_club_event_award(),public._resident_validate_reviewed_event_kind()
+  public._resident_preserve_club_event_award(),public._resident_validate_reviewed_event_kind(),
+  public._resident_guard_club_event_coins(),public._resident_check_club_event_coin_audit()
 FROM PUBLIC,anon,authenticated,service_role;
 
 UPDATE public.resident_club_event_rollback_defs

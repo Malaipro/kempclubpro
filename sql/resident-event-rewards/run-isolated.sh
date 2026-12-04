@@ -15,8 +15,13 @@ db=(psql -X -h "$pg_root" -U postgres -d postgres -v ON_ERROR_STOP=1)
   -f sql/resident-rewards/test-fixture.sql -f sql/resident-rewards/up.sql \
   -f sql/resident-rewards/coin-balance-access-up.sql -f sql/resident-dashboard/up.sql \
   -f sql/resident-rewards/training-award-null-up.sql -f sql/resident-ux/up.sql \
-  -f sql/resident-event-rewards/test-seed.sql \
-  -f sql/resident-event-rewards/test-compat-fixture.sql
+  -f sql/resident-event-rewards/test-seed.sql
+
+if [[ ${1:-} == --rollback ]]; then
+  # The empty-rollback baseline uses an old allowed kind for synthetic rows.
+  "${db[@]}" -c "UPDATE public.schedules SET club_kind='banya' WHERE club_kind='club_meeting'"
+fi
+"${db[@]}" -f sql/resident-event-rewards/test-compat-fixture.sql
 
 if [[ ${1:-} == --compat ]]; then
   "${db[@]}" -f sql/resident-ux/test-referrals-fixture.sql
@@ -33,12 +38,26 @@ if [[ ${1:-} == --compat ]]; then
     sed -n '/^CREATE OR REPLACE FUNCTION public.admin_confirm_referral(/,/^\$\$;/p' supabase/migrations/20260610101939_a8738c62-3fa5-410b-9f2d-bd03d0ef14ac.sql
     sed -n '/^CREATE OR REPLACE FUNCTION public.link_telegram_lead_to_profile(/,/^\$\$;/p' supabase/migrations/20260624120000_link_telegram_lead_to_profile.sql
   } | "${db[@]}"
-  "${db[@]}" -f sql/resident-ux/referrals-up.sql -f sql/resident-event-rewards/test-compat.sql
+  "${db[@]}" -f sql/resident-ux/referrals-up.sql -f sql/resident-event-rewards/test-compat.sql -f sql/resident-event-rewards/test-ledger-security.sql
   exit
 fi
 
 if [[ ${1:-} == --rollback ]]; then
   "${db[@]}" -f sql/resident-event-rewards/test-rollback.sql
+  if "${db[@]}" -f sql/resident-event-rewards/down.sql >"$pg_root/down.log" 2>&1; then
+    echo 'Unexpected rollback with a club meeting schedule' >&2
+    exit 1
+  fi
+  grep -q 'Club event rollback refused: existing club_meeting schedules require the validator' "$pg_root/down.log"
+  "${db[@]}" -c "SELECT public.test_expect(
+    EXISTS (SELECT FROM public.schedules WHERE club_kind='club_meeting')
+    AND NOT EXISTS (SELECT FROM public.resident_reward_awards WHERE award_kind='club_event'),
+    'refusal preserves the meeting before the first award');"
+  "${db[@]}" -c "SET ROLE authenticated; SET test.uid='00000000-0000-0000-0000-000000000006';
+    SELECT test_expect(public.founder_confirm_attendance('77000000-0000-0000-0000-000000000001',
+      '[{\"user_id\":\"00000000-0000-0000-0000-000000000001\",\"attended\":true}]')
+      @> '{\"awards\":[{\"points_delta\":10,\"coins_delta\":15}]}',
+      'reapplied migration awards one event without backfill');"
   if "${db[@]}" -f sql/resident-event-rewards/down.sql >"$pg_root/down.log" 2>&1; then
     echo 'Unexpected rollback with an active award' >&2
     exit 1

@@ -27,7 +27,6 @@ $$;
 \ir up.sql
 SET ROLE authenticated;
 SET test.uid='00000000-0000-0000-0000-000000000006';
-SELECT test_expect(public.founder_confirm_attendance('77000000-0000-0000-0000-000000000001',
- '[{"user_id":"00000000-0000-0000-0000-000000000001","attended":true}]') @> '{"awards":[{"points_delta":10,"coins_delta":15}]}',
- 'reapplied migration awards one event without backfill');
+SELECT public.test_expect(public.founder_set_event_kind('77000000-0000-0000-0000-000000000001','club_meeting')
+  @> '{"ok":true}','founder can prepare a meeting before the first award');
 RESET ROLE;
