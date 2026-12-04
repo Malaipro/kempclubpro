@@ -122,6 +122,15 @@ export function WebResidentStatisticsView({ account, onNavigate }: {
         </dl>
       </CardContent></Card>}
 
+      {data?.awards.crash_test_count !== undefined && <Card><CardContent className="space-y-2 p-4">
+        <h2 className="text-sm font-semibold">Краш-тесты</h2>
+        <dl className="grid grid-cols-3 gap-2 text-xs">
+          <div><dt>Пройдено</dt><dd className="font-bold">{data.awards.crash_test_count}</dd></div>
+          <div><dt>Получено баллов</dt><dd className="font-bold">{data.awards.crash_test_points}</dd></div>
+          <div><dt>Получено коинов</dt><dd className="font-bold">{data.awards.crash_test_coins}</dd></div>
+        </dl>
+      </CardContent></Card>}
+
       {referrals.data && <Card><CardContent className="p-4"><WalletBreakdown wallet={referrals.data} /></CardContent></Card>}
       {referrals.data && <ResidentInvitations wallet={referrals.data} />}
       {data && <ResidentGoalCard balance={balance} catalog={data.catalog} reward={selectedReward}

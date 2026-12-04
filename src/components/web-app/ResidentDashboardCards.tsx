@@ -12,7 +12,17 @@ export type ResidentDashboard = {
   totals: Record<TrainingKind | 'total', number>;
   streak: number;
   full_weeks: number;
-  awards: { training_count: number; week_points: number; week_coins: number; event_count?: number; event_points?: number; event_coins?: number };
+  awards: {
+    training_count: number;
+    week_points: number;
+    week_coins: number;
+    event_count?: number;
+    event_points?: number;
+    event_coins?: number;
+    crash_test_count?: number;
+    crash_test_points?: number;
+    crash_test_coins?: number;
+  };
   catalog: GoalReward[];
   goal_id: string | null;
 };
@@ -36,6 +46,7 @@ export function ResidentDashboardCards({ account, onNavigate }: {
         <div><dt className="text-muted-foreground">Подтверждённые тренировки</dt><dd>{data.totals.total}</dd></div>
         <div><dt className="text-muted-foreground">Полных недель подряд</dt><dd>{data.streak}</dd></div>
         <div><dt className="text-muted-foreground">Место в клубном рейтинге</dt><dd>{data.rank == null ? '—' : `#${data.rank}`}</dd></div>
+        <div><dt className="text-muted-foreground">Краш-тесты</dt><dd>{data.awards.crash_test_count ?? '—'}</dd></div>
       </dl>
       <ul className="flex flex-wrap gap-3 border-t border-border pt-2 text-xs">
         {TRAINING_KINDS.map(kind => <li key={kind}>{TRAINING_LABELS[kind]} <strong>{data.totals[kind]}</strong></li>)}
