@@ -15,12 +15,44 @@ REVOKE ALL ON public.resident_club_event_rollback_defs FROM PUBLIC,anon,authenti
 INSERT INTO public.resident_club_event_rollback_defs(object_name,prior_definition)
 SELECT signature,pg_get_functiondef(signature::regprocedure)
 FROM unnest(ARRAY['public.founder_confirm_attendance(uuid,jsonb)',
-  'public._resident_protect_confirmed_event()','public.get_resident_activity_dashboard_web()']) f(signature)
+  'public._resident_protect_confirmed_event()','public.get_resident_activity_dashboard_web()',
+  'public.validate_schedule_club_kind()']) f(signature)
 UNION ALL
 SELECT 'activity_awards_view',pg_get_viewdef('public._resident_activity_awards'::regclass)
 UNION ALL
 SELECT 'award_kind_check',pg_get_constraintdef(oid) FROM pg_constraint
 WHERE conrelid='public.resident_reward_awards'::regclass AND conname='resident_reward_awards_award_kind_check';
+
+-- Extend only the installed validation list. Keep the same signature,
+-- trigger bindings, owner, ACL and unrelated validation rules.
+DO $validator$
+DECLARE
+  v_oid regprocedure := 'public.validate_schedule_club_kind()'::regprocedure;
+  v_definition text;
+  v_list text;
+  v_count int;
+  v_literal_list constant text := $pattern$[[(][[:space:]]*'[a-z_0-9]+'(?:[[:space:]]*::[[:space:]]*text)?(?:[[:space:]]*,[[:space:]]*'[a-z_0-9]+'(?:[[:space:]]*::[[:space:]]*text)?)+[[:space:]]*[])]$pattern$;
+BEGIN
+  IF NOT EXISTS (
+    SELECT FROM pg_proc p JOIN pg_trigger t ON t.tgfoid=p.oid
+    WHERE p.oid=v_oid AND p.prorettype='trigger'::regtype
+      AND t.tgrelid='public.schedules'::regclass AND NOT t.tgisinternal AND t.tgenabled IN ('O','A')
+  ) THEN RAISE EXCEPTION 'Expected enabled validate_schedule_club_kind() trigger on schedules'; END IF;
+
+  v_definition := pg_get_functiondef(v_oid);
+  SELECT count(*),min(parts[1]) INTO v_count,v_list
+  FROM regexp_matches(v_definition,'('||v_literal_list||')','g') AS matches(parts)
+  WHERE strpos(parts[1],quote_literal('training_bjj'))>0
+    AND strpos(parts[1],quote_literal('training_ofp'))>0
+    AND strpos(parts[1],quote_literal('training_kick'))>0
+    AND strpos(parts[1],quote_literal('other'))>0;
+  IF v_count<>1 OR strpos(v_definition,quote_literal('club_meeting'))>0 THEN
+    RAISE EXCEPTION 'Unexpected validate_schedule_club_kind() allowlist; review the installed definition';
+  END IF;
+
+  EXECUTE replace(v_definition,v_list,left(v_list,-1)||', '||quote_literal('club_meeting')||right(v_list,1));
+END;
+$validator$;
 
 ALTER TABLE public.resident_reward_awards
   DROP CONSTRAINT resident_reward_awards_award_kind_check,

@@ -15,7 +15,27 @@ db=(psql -X -h "$pg_root" -U postgres -d postgres -v ON_ERROR_STOP=1)
   -f sql/resident-rewards/test-fixture.sql -f sql/resident-rewards/up.sql \
   -f sql/resident-rewards/coin-balance-access-up.sql -f sql/resident-dashboard/up.sql \
   -f sql/resident-rewards/training-award-null-up.sql -f sql/resident-ux/up.sql \
-  -f sql/resident-event-rewards/test-seed.sql
+  -f sql/resident-event-rewards/test-seed.sql \
+  -f sql/resident-event-rewards/test-compat-fixture.sql
+
+if [[ ${1:-} == --compat ]]; then
+  "${db[@]}" -f sql/resident-ux/test-referrals-fixture.sql
+  {
+    sed -n '/^CREATE OR REPLACE FUNCTION public.normalize_phone(/,/^\$function\$/p' migration-mira-v5/migrations/04_functions.sql
+    echo ';'
+    sed -n '/^CREATE OR REPLACE FUNCTION public.enroll_application(/,/^\$function\$/p' migration-mira-v5/migrations/04_functions.sql
+    echo ';'
+    sed -n '/^CREATE OR REPLACE FUNCTION public.generate_referral_code(/,/^\$function\$/p' migration-mira-v5/migrations/04_functions.sql
+    echo ';'
+    sed -n '/^CREATE TRIGGER auto_referral_code /p' migration-mira-v5/migrations/05_triggers.sql
+    sed -n '/^CREATE OR REPLACE FUNCTION public.ensure_referral_code(/,/^\$\$;/p' supabase/migrations/20260504103359_bd34ad31-05c7-4b3f-a024-f61cc94fa0d7.sql
+    sed -n '/^CREATE OR REPLACE FUNCTION public.confirm_referral_lead(/,/^\$\$;/p' supabase/migrations/20260504103359_bd34ad31-05c7-4b3f-a024-f61cc94fa0d7.sql
+    sed -n '/^CREATE OR REPLACE FUNCTION public.admin_confirm_referral(/,/^\$\$;/p' supabase/migrations/20260610101939_a8738c62-3fa5-410b-9f2d-bd03d0ef14ac.sql
+    sed -n '/^CREATE OR REPLACE FUNCTION public.link_telegram_lead_to_profile(/,/^\$\$;/p' supabase/migrations/20260624120000_link_telegram_lead_to_profile.sql
+  } | "${db[@]}"
+  "${db[@]}" -f sql/resident-ux/referrals-up.sql -f sql/resident-event-rewards/test-compat.sql
+  exit
+fi
 
 if [[ ${1:-} == --rollback ]]; then
   "${db[@]}" -f sql/resident-event-rewards/test-rollback.sql

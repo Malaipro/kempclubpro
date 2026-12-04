@@ -14,7 +14,7 @@ BEGIN
      OR EXISTS (SELECT FROM public.coin_transactions WHERE source_type='resident_club_event')
   THEN RAISE EXCEPTION 'Club event rollback refused: retain existing award and review history'; END IF;
 
-  IF (SELECT count(*) FROM public.resident_club_event_rollback_defs) <> 5 THEN
+  IF (SELECT count(*) FROM public.resident_club_event_rollback_defs) <> 6 THEN
     RAISE EXCEPTION 'Club event rollback refused: incomplete definition snapshot';
   END IF;
   FOR v IN SELECT * FROM public.resident_club_event_rollback_defs LOOP
