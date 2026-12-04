@@ -19,6 +19,7 @@ import { useToast } from '@/hooks/use-toast';
 import { toast as sonnerToast } from 'sonner';
 import { mskToUtcISO, formatMskDate, formatMskTime, formatMskTimeSec, mskDayOfWeek } from '@/lib/mskTime';
 
+import { CLUB_EVENT_OPTIONS, clubEventKindForSave } from './clubEventKinds';
 import { FounderAttendancePanel } from './FounderAttendancePanel';
 import { PaidBookingsPanel } from './PaidBookingsPanel';
 import { PaidEventSettingsFields } from './PaidEventSettingsFields';
@@ -326,6 +327,10 @@ export const ClubScheduleManagement: React.FC<{ previewApi?: ClubSchedulePreview
         ? `${formData.theme}|||${formData.description}`
         : formData.theme || formData.description || null;
 
+      const previousActivity = editingId ? scheduleItems.find(item => item.id === editingId)?.activity : undefined;
+      const clubKind = editingId && previousActivity === undefined
+        ? undefined : clubEventKindForSave(formData.activity, previousActivity);
+
       const mastermindGroupId =
         formData.activity === MASTERMIND_ACTIVITY && formData.mastermind_group_id
           ? formData.mastermind_group_id
@@ -374,6 +379,7 @@ export const ClubScheduleManagement: React.FC<{ previewApi?: ClubSchedulePreview
             start_time: toISO(formData.date, formData.start_time),
             end_time: toISO(formData.date, formData.end_time),
             activity_type: formData.activity,
+            ...(clubKind !== undefined && { club_kind: clubKind }),
             instructor_id: null,
             location: formData.location || null,
             stream_id: null,
@@ -393,6 +399,7 @@ export const ClubScheduleManagement: React.FC<{ previewApi?: ClubSchedulePreview
           end_time: toISO(formData.date, formData.end_time),
           location: formData.location || null,
           activity_type: formData.activity,
+          club_kind: clubKind ?? null,
           max_participants: null,
           is_active: true,
           instructor_id: null,
@@ -807,18 +814,9 @@ export const ClubScheduleManagement: React.FC<{ previewApi?: ClubSchedulePreview
                       <SelectValue placeholder="Выберите тип мероприятия" />
                     </SelectTrigger>
                     <SelectContent className="bg-popover text-popover-foreground border-border shadow-lg z-50">
-                      <SelectItem value="BJJ">БЖЖ</SelectItem>
-                      <SelectItem value="Кикбоксинг">Кикбоксинг</SelectItem>
-                      <SelectItem value="ОФП">ОФП</SelectItem>
-                      <SelectItem value="Встреча клуба">Встреча клуба</SelectItem>
-                      <SelectItem value="Баня">Баня</SelectItem>
-                      <SelectItem value="Совместный ужин">Совместный ужин</SelectItem>
-                      <SelectItem value="Мастер-класс">Мастер-класс</SelectItem>
-                      <SelectItem value="Мастермайнд">Мастермайнд</SelectItem>
-                      <SelectItem value="Выезд на природу">Выезд на природу</SelectItem>
-                      <SelectItem value="Семейное мероприятие">Семейное мероприятие</SelectItem>
-                      <SelectItem value="Выездное мероприятие">Выездное мероприятие</SelectItem>
-                      <SelectItem value="Лекции">Лекции</SelectItem>
+                      {CLUB_EVENT_OPTIONS.map(({ value, label }) => (
+                        <SelectItem key={value} value={value}>{label}</SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
