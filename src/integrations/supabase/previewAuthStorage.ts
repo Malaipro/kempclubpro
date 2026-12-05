@@ -48,7 +48,8 @@ function safeLocalStorage(): Storage | undefined {
 
 /**
  * On a Lovable preview surface, broker the auth session to the editor over
- * postMessage so the project's preview surfaces share one login; else localStorage.
+ * postMessage so the project's preview surfaces share one login. A standalone
+ * Preview keeps its session only for the current page.
  */
 export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
   if (typeof window === 'undefined') return undefined;
@@ -67,7 +68,15 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
   // detached frame has no parent and not every browser implements ancestorOrigins.
   const parentWindow = window.parent as Window | null;
   const framed = parentWindow !== null && parentWindow !== window;
-  if (!projectId || !framed) return safeLocalStorage();
+  if (!projectId) return safeLocalStorage();
+  if (!framed) {
+    const values = new Map<string, string>();
+    return {
+      getItem: (key) => values.get(key) ?? null,
+      setItem: (key, value) => { values.set(key, value); },
+      removeItem: (key) => { values.delete(key); },
+    };
+  }
 
   // Post only to the real editor ancestor, validated as a Lovable origin, so the
   // session token can never reach an untrusted embedder.
@@ -110,71 +119,70 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
   // The editor may not be listening yet at the first getItem, so retry once.
   let firstGet = true;
   const RETRY_DELAY = 250;
-  // Keep the latest local decision when storage is blocked. A tombstone
-  // overrides disk reads even if a stale value could not be deleted.
-  const localChanges = new Map<string, { override: string | null | undefined }>();
-  const readLocal = (key: string): string | null | undefined => {
-    const override = localChanges.get(key)?.override;
-    if (override !== undefined) return override;
-    try { return localStorage.getItem(key); } catch { return undefined; }
+  // Disk can contain a revoked session even after reload. Trust only a write
+  // from this adapter or a session returned by the editor.
+  type Session = { value: string | null };
+  const sessions = new Map<string, Session>();
+  const getSession = (key: string) => {
+    const existing = sessions.get(key);
+    if (existing) return existing;
+    const session: Session = { value: null };
+    sessions.set(key, session);
+    return session;
   };
 
-  const updateLocal = (key: string, value: string | null, persist = true) => {
-    const change: { override: string | null | undefined } = { override: value };
-    localChanges.set(key, change);
-    if (!persist) return change;
-
+  const persist = (key: string, value: string | null) => {
     try {
-      if (value === null) {
-        localStorage.removeItem(key);
-      } else {
-        localStorage.setItem(key, value);
-        change.override = undefined;
-      }
-    } catch { /* The in-memory override remains authoritative. */ }
-    return change;
+      if (value === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, value);
+    } catch { /* The in-memory decision remains authoritative. */ }
+  };
+
+  const updateSession = (key: string, value: string | null) => {
+    const session = { value };
+    sessions.set(key, session);
+    persist(key, value);
+    return session;
   };
 
   return {
     getItem: async (key) => {
-      const change = localChanges.get(key);
-      // Do not send a stale disk session after an acknowledged revocation.
-      const local = readLocal(key);
-      let res = await request('lovable-preview-auth:get', key, local ?? undefined);
-      if (!res && firstGet && localChanges.get(key) === change) {
+      const session = getSession(key);
+      let res = await request('lovable-preview-auth:get', key, session.value ?? undefined);
+      if (!res && firstGet && sessions.get(key) === session) {
         await new Promise<void>((resolve) => setTimeout(resolve, RETRY_DELAY));
-        if (localChanges.get(key) === change) {
-          res = await request('lovable-preview-auth:get', key, local ?? undefined);
+        if (sessions.get(key) === session) {
+          res = await request('lovable-preview-auth:get', key, session.value ?? undefined);
         }
       }
       firstGet = false;
       // A newer login or revocation may have completed while this request was pending.
-      if (localChanges.get(key) !== change) return readLocal(key) ?? null;
+      if (sessions.get(key) !== session) return getSession(key).value;
 
       if (res?.ok && res.value !== null) {
         if (res.value === '') {
-          // A different value on disk may belong to a newer session in another context.
-          updateLocal(key, null, readLocal(key) === local);
+          updateSession(key, null);
           return null;
         }
-        // Seed an empty or revoked local slot from the editor's current session.
-        if (local === null && readLocal(key) === null) updateLocal(key, res.value);
-        return res.value;
+        if (session.value !== res.value) {
+          session.value = res.value;
+          persist(key, res.value);
+        }
       }
-      return readLocal(key) ?? null;
+      return session.value;
     },
     setItem: (key, value) => {
-      const change = updateLocal(key, value);
+      const session = updateSession(key, value);
       return request('lovable-preview-auth:set', key, value).then((res) => {
-        if (res?.ok && res.value !== null && localChanges.get(key) === change && readLocal(key) === value) {
-          updateLocal(key, res.value === '' ? null : res.value);
+        if (res?.ok && res.value !== null && sessions.get(key) === session && session.value === value) {
+          updateSession(key, res.value === '' ? null : res.value);
         }
       });
     },
     removeItem: (key) => {
-      const local = readLocal(key);
-      updateLocal(key, null);
-      return request('lovable-preview-auth:remove', key, local ?? undefined).then(() => {});
+      const { value } = getSession(key);
+      updateSession(key, null);
+      return request('lovable-preview-auth:remove', key, value ?? undefined).then(() => {});
     },
   };
 }

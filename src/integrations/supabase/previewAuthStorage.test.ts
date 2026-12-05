@@ -22,7 +22,7 @@ interface Fixture {
   denied: Set<'read' | 'write' | 'remove'>;
 }
 
-async function withPreview(check: (fixture: Fixture) => Promise<void>) {
+async function withPreview(check: (fixture: Fixture) => Promise<void>, standalone = false) {
   const disk = new Map<string, string>();
   const denied = new Set<'read' | 'write' | 'remove'>();
   const requests: BrokerRequest[] = [];
@@ -47,7 +47,7 @@ async function withPreview(check: (fixture: Fixture) => Promise<void>) {
   });
   const realSetTimeout = globalThis.setTimeout;
   const globals = {
-    window: page,
+    window: standalone ? Object.assign(page, { parent: page }) : page,
     location: {
       hostname: 'project--00000000-0000-0000-0000-000000000001.lovableproject.com',
       ancestorOrigins: [editorOrigin],
@@ -100,7 +100,8 @@ describe('Preview Auth storage', () => {
   }));
 
   it('removes a session on logout and tells the editor', () => withPreview(async f => {
-    f.disk.set(key, oldSession);
+    f.editorValue = oldSession;
+    await f.adapter.setItem(key, oldSession);
     f.editorValue = '';
     await f.adapter.removeItem(key);
     assert.equal(f.disk.has(key), false);
@@ -127,6 +128,22 @@ describe('Preview Auth storage', () => {
     assert.equal(f.requests.at(-1)?.value, undefined);
   }));
 
+  it('does not restore a revoked disk session after a reload without the editor', () => withPreview(async f => {
+    f.disk.set(key, oldSession);
+    f.denied.add('remove');
+    f.editorValue = '';
+    assert.equal(await f.adapter.getItem(key), null);
+    assert.equal(f.disk.get(key), oldSession);
+
+    f.editorValue = undefined;
+    const reloaded = brokeredPreviewStorage();
+    assert.ok(reloaded);
+    const requestCount = f.requests.length;
+    assert.equal(await reloaded.getItem(key), null);
+    assert.deepEqual(f.requests.slice(requestCount).map(request => request.value), [undefined, undefined]);
+    assert.equal(f.disk.get(key), oldSession);
+  }));
+
   it('does not fall back to an old session after a logout with blocked deletion', () => withPreview(async f => {
     f.disk.set(key, oldSession);
     f.denied.add('remove');
@@ -148,14 +165,48 @@ describe('Preview Auth storage', () => {
     assert.equal(await f.adapter.getItem(key), null);
   }));
 
-  it('falls back to a valid local value when the editor is silent before revocation', () => withPreview(async f => {
+  it('does not trust a disk-only session when the editor is silent or has no session', () => withPreview(async f => {
     f.disk.set(key, oldSession);
     f.editorValue = undefined;
-    assert.equal(await f.adapter.getItem(key), oldSession);
-    assert.equal(f.requests.filter(r => r.type === 'lovable-preview-auth:get').length, 2);
-    f.denied.add('read');
     assert.equal(await f.adapter.getItem(key), null);
+    assert.deepEqual(f.requests.map(request => request.value), [undefined, undefined]);
+
+    f.editorValue = null;
+    assert.equal(await f.adapter.getItem(key), null);
+    assert.equal(f.requests.at(-1)?.value, undefined);
   }));
+
+  it('restores a confirmed editor session after reload when storage is blocked', () => withPreview(async f => {
+    f.disk.set(key, oldSession);
+    for (const operation of ['read', 'write', 'remove'] as const) f.denied.add(operation);
+    f.editorValue = '';
+    assert.equal(await f.adapter.getItem(key), null);
+
+    const reloaded = brokeredPreviewStorage();
+    assert.ok(reloaded);
+    f.editorValue = undefined;
+    assert.equal(await reloaded.getItem(key), null);
+
+    f.editorValue = newSession;
+    assert.equal(await reloaded.getItem(key), newSession);
+    f.editorValue = undefined;
+    assert.equal(await reloaded.getItem(key), newSession);
+    assert.equal(f.disk.get(key), oldSession);
+  }));
+
+  it('keeps standalone Preview login only for the current page', () => withPreview(async f => {
+    f.disk.set(key, oldSession);
+    assert.equal(await f.adapter.getItem(key), null);
+    await f.adapter.setItem(key, newSession);
+    assert.equal(await f.adapter.getItem(key), newSession);
+
+    const reloaded = brokeredPreviewStorage();
+    assert.ok(reloaded);
+    assert.equal(await reloaded.getItem(key), null);
+    await f.adapter.removeItem(key);
+    assert.equal(await f.adapter.getItem(key), null);
+    assert.equal(f.requests.length, 0);
+  }, true));
 
   it('persists a new login after revocation even when the previous delete failed', () => withPreview(async f => {
     f.disk.set(key, oldSession);
