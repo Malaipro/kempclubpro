@@ -110,50 +110,70 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
   // The editor may not be listening yet at the first getItem, so retry once.
   let firstGet = true;
   const RETRY_DELAY = 250;
-  // Blocked third-party storage throws here; seeding must not break broker reads.
-  const readLocal = (key: string): string | null | undefined => { try { return localStorage.getItem(key); } catch { return undefined; } };
+  // Keep the latest local decision when storage is blocked. A tombstone
+  // overrides disk reads even if a stale value could not be deleted.
+  const localChanges = new Map<string, { override: string | null | undefined }>();
+  const readLocal = (key: string): string | null | undefined => {
+    const override = localChanges.get(key)?.override;
+    if (override !== undefined) return override;
+    try { return localStorage.getItem(key); } catch { return undefined; }
+  };
+
+  const updateLocal = (key: string, value: string | null, persist = true) => {
+    const change: { override: string | null | undefined } = { override: value };
+    localChanges.set(key, change);
+    if (!persist) return change;
+
+    try {
+      if (value === null) {
+        localStorage.removeItem(key);
+      } else {
+        localStorage.setItem(key, value);
+        change.override = undefined;
+      }
+    } catch { /* The in-memory override remains authoritative. */ }
+    return change;
+  };
 
   return {
     getItem: async (key) => {
-      // Sent with GET and REMOVE so an editor that never cached this session can check or revoke it.
+      const change = localChanges.get(key);
+      // Do not send a stale disk session after an acknowledged revocation.
       const local = readLocal(key);
       let res = await request('lovable-preview-auth:get', key, local ?? undefined);
-      if (!res && firstGet) {
+      if (!res && firstGet && localChanges.get(key) === change) {
         await new Promise<void>((resolve) => setTimeout(resolve, RETRY_DELAY));
-        res = await request('lovable-preview-auth:get', key, local ?? undefined);
+        if (localChanges.get(key) === change) {
+          res = await request('lovable-preview-auth:get', key, local ?? undefined);
+        }
       }
       firstGet = false;
-      // '' is the logout tombstone: clear the local copy too so it can't resurrect if
-      // the broker later goes silent. A null value means never-synced -> keep local.
+      // A newer login or revocation may have completed while this request was pending.
+      if (localChanges.get(key) !== change) return readLocal(key) ?? null;
+
       if (res?.ok && res.value !== null) {
         if (res.value === '') {
-          if (local !== undefined && readLocal(key) === local) {
-            try { localStorage.removeItem(key); } catch { /* blocked storage: the editor already revoked the session */ }
-          }
+          // A different value on disk may belong to a newer session in another context.
+          updateLocal(key, null, readLocal(key) === local);
           return null;
         }
-        // Seed this origin so a new tab, whose editor holds no session, stays signed in.
-        if (local === null && readLocal(key) === null) {
-          try { localStorage.setItem(key, res.value); } catch { /* storage full: still return the editor's session */ }
-        }
+        // Seed an empty or revoked local slot from the editor's current session.
+        if (local === null && readLocal(key) === null) updateLocal(key, res.value);
         return res.value;
       }
       return readLocal(key) ?? null;
     },
     setItem: (key, value) => {
-      try { localStorage.setItem(key, value); } catch { /* blocked storage: the editor still gets the session */ }
+      const change = updateLocal(key, value);
       return request('lovable-preview-auth:set', key, value).then((res) => {
-        if (res?.ok && res.value !== null && readLocal(key) === value) {
-          try {
-            if (res.value === '') localStorage.removeItem(key);
-            else localStorage.setItem(key, res.value);
-          } catch { /* storage full: the editor still holds the session */ }
+        if (res?.ok && res.value !== null && localChanges.get(key) === change && readLocal(key) === value) {
+          updateLocal(key, res.value === '' ? null : res.value);
         }
       });
     },
     removeItem: (key) => {
       const local = readLocal(key);
-      try { localStorage.removeItem(key); } catch { /* blocked storage: the editor still revokes the session */ }
+      updateLocal(key, null);
       return request('lovable-preview-auth:remove', key, local ?? undefined).then(() => {});
     },
   };
