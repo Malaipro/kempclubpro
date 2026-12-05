@@ -24,6 +24,7 @@ export type Database = {
           name: string
           shape: string
         }
+        ComputedFields: never
         Insert: {
           color: string
           created_at?: string
@@ -49,7 +50,7 @@ export type Database = {
           badge_type: string
           category: string
           created_at: string
-          criteria: Json
+          criteria: NonNullable<Json>
           description: string
           icon_color: string | null
           icon_name: string | null
@@ -58,11 +59,12 @@ export type Database = {
           name: string
           points_reward: number | null
         }
+        ComputedFields: never
         Insert: {
           badge_type: string
           category: string
           created_at?: string
-          criteria: Json
+          criteria: NonNullable<Json>
           description: string
           icon_color?: string | null
           icon_name?: string | null
@@ -75,7 +77,7 @@ export type Database = {
           badge_type?: string
           category?: string
           created_at?: string
-          criteria?: Json
+          criteria?: NonNullable<Json>
           description?: string
           icon_color?: string | null
           icon_name?: string | null
@@ -99,6 +101,7 @@ export type Database = {
           points: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           category: string
           created_at?: string
@@ -134,6 +137,7 @@ export type Database = {
           stream_id: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           activity_type: string
           checked_at?: string
@@ -162,6 +166,13 @@ export type Database = {
             foreignKeyName: "activity_checkins_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
+            referencedRelation: "_resident_activity_ranks"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "activity_checkins_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["user_id"]
           },
@@ -177,6 +188,7 @@ export type Database = {
           table_name: string
           user_agent: string | null
         }
+        ComputedFields: never
         Insert: {
           accessed_at?: string | null
           action: string
@@ -209,6 +221,7 @@ export type Database = {
           user_agent: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           expires_at?: string | null
@@ -241,6 +254,7 @@ export type Database = {
           note: string
           submission_id: string
         }
+        ComputedFields: never
         Insert: {
           author_id?: string | null
           created_at?: string
@@ -278,6 +292,7 @@ export type Database = {
           submission_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           author_id?: string | null
           comment?: string | null
@@ -331,6 +346,7 @@ export type Database = {
           verified: boolean | null
           verified_by: string | null
         }
+        ComputedFields: never
         Insert: {
           activity_type: string
           ascetic_type_id?: string | null
@@ -388,6 +404,7 @@ export type Database = {
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           default_duration_minutes?: number | null
@@ -421,6 +438,7 @@ export type Database = {
           user_agent: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           id?: string
@@ -446,7 +464,7 @@ export type Database = {
       broadcast_messages: {
         Row: {
           audience: string
-          buttons: Json
+          buttons: NonNullable<Json>
           channel: string
           created_at: string
           created_by: string | null
@@ -463,9 +481,10 @@ export type Database = {
           target_user_ids: string[] | null
           text: string
         }
+        ComputedFields: never
         Insert: {
           audience?: string
-          buttons?: Json
+          buttons?: NonNullable<Json>
           channel?: string
           created_at?: string
           created_by?: string | null
@@ -484,7 +503,7 @@ export type Database = {
         }
         Update: {
           audience?: string
-          buttons?: Json
+          buttons?: NonNullable<Json>
           channel?: string
           created_at?: string
           created_by?: string | null
@@ -517,6 +536,7 @@ export type Database = {
           telegram_id: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           action_target_id?: string | null
           action_type?: string
@@ -564,6 +584,7 @@ export type Database = {
           sent_cnt: number | null
           status: string
         }
+        ComputedFields: never
         Insert: {
           audience_cnt: number
           created_at?: string
@@ -596,6 +617,7 @@ export type Database = {
           stream_id: string
           team_rating: number | null
         }
+        ComputedFields: never
         Insert: {
           captain_user_id: string
           completed_count?: number | null
@@ -615,6 +637,13 @@ export type Database = {
           team_rating?: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "captain_ratings_captain_user_id_fkey"
+            columns: ["captain_user_id"]
+            isOneToOne: false
+            referencedRelation: "_resident_activity_ranks"
+            referencedColumns: ["user_id"]
+          },
           {
             foreignKeyName: "captain_ratings_captain_user_id_fkey"
             columns: ["captain_user_id"]
@@ -642,6 +671,7 @@ export type Database = {
           traffic_light: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           captain_comment?: string | null
           comment_updated_at?: string | null
@@ -674,6 +704,13 @@ export type Database = {
             foreignKeyName: "captain_team_members_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
+            referencedRelation: "_resident_activity_ranks"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "captain_team_members_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["user_id"]
           },
@@ -687,6 +724,7 @@ export type Database = {
           name: string | null
           stream_id: string
         }
+        ComputedFields: never
         Insert: {
           captain_user_id: string
           created_at?: string
@@ -702,6 +740,13 @@ export type Database = {
           stream_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "captain_teams_captain_user_id_fkey"
+            columns: ["captain_user_id"]
+            isOneToOne: false
+            referencedRelation: "_resident_activity_ranks"
+            referencedColumns: ["user_id"]
+          },
           {
             foreignKeyName: "captain_teams_captain_user_id_fkey"
             columns: ["captain_user_id"]
@@ -726,6 +771,7 @@ export type Database = {
           id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           challenge_id: string
           created_at?: string | null
@@ -747,6 +793,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "challenges"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "challenge_entries_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "_resident_activity_ranks"
+            referencedColumns: ["user_id"]
           },
           {
             foreignKeyName: "challenge_entries_user_id_fkey"
@@ -775,6 +828,7 @@ export type Database = {
           target_statuses: Json | null
           target_tag_ids: Json | null
         }
+        ComputedFields: never
         Insert: {
           challenge_type: string
           created_at?: string
@@ -823,6 +877,7 @@ export type Database = {
           topic_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           content?: string | null
           created_at?: string
@@ -864,6 +919,7 @@ export type Database = {
           sort_order: number
           target_status: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -891,6 +947,7 @@ export type Database = {
           sort_order: number
           space_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -925,6 +982,7 @@ export type Database = {
           question_text: string
           sort_order: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -953,6 +1011,7 @@ export type Database = {
           schedule_id: string | null
           series_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           occurrence_date: string
@@ -976,6 +1035,20 @@ export type Database = {
           series_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "club_recurring_occurrences_schedule_id_fkey"
+            columns: ["schedule_id"]
+            isOneToOne: false
+            referencedRelation: "_resident_activity_visits"
+            referencedColumns: ["schedule_id"]
+          },
+          {
+            foreignKeyName: "club_recurring_occurrences_schedule_id_fkey"
+            columns: ["schedule_id"]
+            isOneToOne: false
+            referencedRelation: "_resident_club_event_backfill_candidates"
+            referencedColumns: ["schedule_id"]
+          },
           {
             foreignKeyName: "club_recurring_occurrences_schedule_id_fkey"
             columns: ["schedule_id"]
@@ -1011,6 +1084,7 @@ export type Database = {
           until_date: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           club_kind: string
           color?: string | null
@@ -1060,6 +1134,7 @@ export type Database = {
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           code: string
           coin_amount?: number
@@ -1094,6 +1169,7 @@ export type Database = {
           source_type: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string
@@ -1134,6 +1210,7 @@ export type Database = {
           submission_count: number | null
           window_start: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string
@@ -1174,6 +1251,7 @@ export type Database = {
           stream_id: string | null
           utm_data: Json | null
         }
+        ComputedFields: never
         Insert: {
           course?: string | null
           created_at?: string
@@ -1242,6 +1320,7 @@ export type Database = {
           title: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           block_key: string
           content?: string | null
@@ -1280,6 +1359,7 @@ export type Database = {
           updated_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string
@@ -1323,6 +1403,7 @@ export type Database = {
           user_id: string
           viewed_at: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string
@@ -1378,6 +1459,7 @@ export type Database = {
           verified: boolean | null
           verified_by: string | null
         }
+        ComputedFields: never
         Insert: {
           age?: number | null
           created_at?: string
@@ -1425,6 +1507,7 @@ export type Database = {
           verified: boolean | null
           verified_by: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1461,6 +1544,7 @@ export type Database = {
           question_text: string
           sort_order: number | null
         }
+        ComputedFields: never
         Insert: {
           activity_type?: string | null
           created_at?: string | null
@@ -1491,6 +1575,7 @@ export type Database = {
           progress_date: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           completed?: boolean | null
           created_at?: string
@@ -1532,6 +1617,7 @@ export type Database = {
           verified: boolean | null
           verified_by: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           finished?: boolean | null
@@ -1565,7 +1651,7 @@ export type Database = {
           created_by: string | null
           deadline: string | null
           file_url: string | null
-          file_urls: Json
+          file_urls: NonNullable<Json>
           id: string
           is_active: boolean
           points_reward: number
@@ -1575,13 +1661,14 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           content: string
           created_at?: string
           created_by?: string | null
           deadline?: string | null
           file_url?: string | null
-          file_urls?: Json
+          file_urls?: NonNullable<Json>
           id?: string
           is_active?: boolean
           points_reward?: number
@@ -1597,7 +1684,7 @@ export type Database = {
           created_by?: string | null
           deadline?: string | null
           file_url?: string | null
-          file_urls?: Json
+          file_urls?: NonNullable<Json>
           id?: string
           is_active?: boolean
           points_reward?: number
@@ -1624,7 +1711,7 @@ export type Database = {
           content: string | null
           created_at: string
           file_url: string | null
-          file_urls: Json
+          file_urls: NonNullable<Json>
           homework_type: string
           id: string
           notes: string | null
@@ -1637,13 +1724,14 @@ export type Database = {
           verified: boolean | null
           verified_by: string | null
         }
+        ComputedFields: never
         Insert: {
           admin_comment?: string | null
           assignment_id?: string | null
           content?: string | null
           created_at?: string
           file_url?: string | null
-          file_urls?: Json
+          file_urls?: NonNullable<Json>
           homework_type: string
           id?: string
           notes?: string | null
@@ -1662,7 +1750,7 @@ export type Database = {
           content?: string | null
           created_at?: string
           file_url?: string | null
-          file_urls?: Json
+          file_urls?: NonNullable<Json>
           homework_type?: string
           id?: string
           notes?: string | null
@@ -1697,6 +1785,7 @@ export type Database = {
           start_date: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -1727,6 +1816,7 @@ export type Database = {
           key: string
           value: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           key: string
@@ -1748,6 +1838,7 @@ export type Database = {
           prompt_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           answer_text?: string | null
           created_at?: string
@@ -1789,6 +1880,7 @@ export type Database = {
           id: string
           intensity: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           emotion_name: string
@@ -1823,6 +1915,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           day_type: string
@@ -1853,6 +1946,7 @@ export type Database = {
           sort_order: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           day_type: string
@@ -1890,6 +1984,7 @@ export type Database = {
           total_points: number | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           bjj_points?: number | null
           challenges_points?: number | null
@@ -1927,6 +2022,13 @@ export type Database = {
             foreignKeyName: "leaderboard_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: true
+            referencedRelation: "_resident_activity_ranks"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "leaderboard_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
             referencedRelation: "profiles"
             referencedColumns: ["user_id"]
           },
@@ -1945,6 +2047,7 @@ export type Database = {
           verified: boolean | null
           verified_by: string | null
         }
+        ComputedFields: never
         Insert: {
           attendance_type?: string
           created_at?: string
@@ -1980,6 +2083,7 @@ export type Database = {
           meeting_id: string
           member_id: string
         }
+        ComputedFields: never
         Insert: {
           attended?: boolean
           id?: string
@@ -2025,6 +2129,7 @@ export type Database = {
           summary: string
           track_id: string | null
         }
+        ComputedFields: never
         Insert: {
           admin_comment?: string | null
           created_at?: string | null
@@ -2074,6 +2179,7 @@ export type Database = {
           name: string
           start_date: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           description?: string | null
@@ -2104,6 +2210,7 @@ export type Database = {
           sent_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           claimed_at?: string | null
           created_at?: string
@@ -2147,6 +2254,7 @@ export type Database = {
           topic: string | null
           track_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -2184,6 +2292,7 @@ export type Database = {
           updated_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           end_date?: string | null
@@ -2220,6 +2329,13 @@ export type Database = {
             foreignKeyName: "mastermind_members_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
+            referencedRelation: "_resident_activity_ranks"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "mastermind_members_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["user_id"]
           },
@@ -2236,6 +2352,7 @@ export type Database = {
           task_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           claimed_at?: string
           created_at?: string
@@ -2286,6 +2403,7 @@ export type Database = {
           title: string
           track_id: string | null
         }
+        ComputedFields: never
         Insert: {
           admin_comment?: string | null
           approval_status?: string | null
@@ -2329,6 +2447,13 @@ export type Database = {
             foreignKeyName: "mastermind_tasks_created_by_fkey"
             columns: ["created_by"]
             isOneToOne: false
+            referencedRelation: "_resident_activity_ranks"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "mastermind_tasks_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["user_id"]
           },
@@ -2360,6 +2485,7 @@ export type Database = {
           track_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           goal?: string | null
@@ -2411,6 +2537,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -2462,6 +2589,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           available_to?: string
           block_type?: string
@@ -2512,6 +2640,7 @@ export type Database = {
           updated_at: string
           video_url: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -2547,6 +2676,7 @@ export type Database = {
           title: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           action_url?: string | null
           created_at?: string
@@ -2572,6 +2702,13 @@ export type Database = {
             foreignKeyName: "notifications_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
+            referencedRelation: "_resident_activity_ranks"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "notifications_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["user_id"]
           },
@@ -2588,6 +2725,7 @@ export type Database = {
           note: string | null
           request_key: string | null
         }
+        ComputedFields: never
         Insert: {
           actor?: string | null
           amount_rub?: number | null
@@ -2640,6 +2778,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           booking_status?: string
           cash_received_at?: string | null
@@ -2687,6 +2826,20 @@ export type Database = {
             foreignKeyName: "paid_bookings_schedule_id_fkey"
             columns: ["schedule_id"]
             isOneToOne: false
+            referencedRelation: "_resident_activity_visits"
+            referencedColumns: ["schedule_id"]
+          },
+          {
+            foreignKeyName: "paid_bookings_schedule_id_fkey"
+            columns: ["schedule_id"]
+            isOneToOne: false
+            referencedRelation: "_resident_club_event_backfill_candidates"
+            referencedColumns: ["schedule_id"]
+          },
+          {
+            foreignKeyName: "paid_bookings_schedule_id_fkey"
+            columns: ["schedule_id"]
+            isOneToOne: false
             referencedRelation: "schedules"
             referencedColumns: ["id"]
           },
@@ -2715,6 +2868,7 @@ export type Database = {
           waist_cm: number | null
           weight_kg: number | null
         }
+        ComputedFields: never
         Insert: {
           belly_cm?: number | null
           body_fat_pct?: number | null
@@ -2771,6 +2925,13 @@ export type Database = {
             foreignKeyName: "participant_checkpoints_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
+            referencedRelation: "_resident_activity_ranks"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "participant_checkpoints_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["user_id"]
           },
@@ -2793,6 +2954,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           completed_days?: number | null
           created_at?: string
@@ -2835,6 +2997,7 @@ export type Database = {
           note: string
           profile_user_id: string
         }
+        ComputedFields: never
         Insert: {
           author_id: string
           created_at?: string
@@ -2855,19 +3018,20 @@ export type Database = {
         Row: {
           created_at: string
           operation_key: string
-          payload: Json
+          payload: NonNullable<Json>
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           operation_key: string
-          payload: Json
+          payload: NonNullable<Json>
           updated_at?: string
         }
         Update: {
           created_at?: string
           operation_key?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           updated_at?: string
         }
         Relationships: []
@@ -2884,6 +3048,7 @@ export type Database = {
           profile_user_id: string
           stream_id: string | null
         }
+        ComputedFields: never
         Insert: {
           changed_at?: string
           changed_by?: string | null
@@ -2915,6 +3080,7 @@ export type Database = {
           id: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           color?: string | null
           created_at?: string
@@ -2939,6 +3105,7 @@ export type Database = {
           week_end: string
           week_start: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string
@@ -2969,6 +3136,13 @@ export type Database = {
             foreignKeyName: "participant_weekly_summaries_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
+            referencedRelation: "_resident_activity_ranks"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "participant_weekly_summaries_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["user_id"]
           },
@@ -2985,6 +3159,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           requested_at?: string
@@ -3019,6 +3194,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           content?: string | null
           created_at?: string
@@ -3050,6 +3226,7 @@ export type Database = {
           profile_user_id: string
           tag_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -3123,6 +3300,7 @@ export type Database = {
           weight_before_stream: number | null
           weight_kg: number | null
         }
+        ComputedFields: never
         Insert: {
           approved?: boolean | null
           approved_at?: string | null
@@ -3249,6 +3427,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           current_stream_id?: string | null
@@ -3309,6 +3488,7 @@ export type Database = {
           updated_at: string | null
           video_url: string | null
         }
+        ComputedFields: never
         Insert: {
           content?: string | null
           created_at?: string | null
@@ -3345,6 +3525,7 @@ export type Database = {
           p256dh: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           auth: string
           created_at?: string | null
@@ -3368,6 +3549,13 @@ export type Database = {
             foreignKeyName: "push_subscriptions_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
+            referencedRelation: "_resident_activity_ranks"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "push_subscriptions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["user_id"]
           },
@@ -3383,6 +3571,7 @@ export type Database = {
           presentation_url: string | null
           title: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -3417,6 +3606,7 @@ export type Database = {
           email: string | null
           id: string
           name: string
+          participant_user_id: string | null
           phone: string | null
           processed_by: string | null
           referral_code: string
@@ -3425,6 +3615,7 @@ export type Database = {
           status: string
           telegram: string | null
         }
+        ComputedFields: never
         Insert: {
           bitrix_deal_id?: string | null
           bitrix_lead_id?: string | null
@@ -3438,6 +3629,7 @@ export type Database = {
           email?: string | null
           id?: string
           name: string
+          participant_user_id?: string | null
           phone?: string | null
           processed_by?: string | null
           referral_code: string
@@ -3459,6 +3651,7 @@ export type Database = {
           email?: string | null
           id?: string
           name?: string
+          participant_user_id?: string | null
           phone?: string | null
           processed_by?: string | null
           referral_code?: string
@@ -3478,6 +3671,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           bonus_amount?: number
           default_invite_text?: string
@@ -3496,6 +3690,167 @@ export type Database = {
         }
         Relationships: []
       }
+      resident_club_event_reviewed_kinds: {
+        Row: {
+          club_kind: string
+          review_note: string
+          reviewed_at: string
+          reviewed_by: string
+          schedule_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          club_kind: string
+          review_note: string
+          reviewed_at?: string
+          reviewed_by?: string
+          schedule_id: string
+        }
+        Update: {
+          club_kind?: string
+          review_note?: string
+          reviewed_at?: string
+          reviewed_by?: string
+          schedule_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "resident_club_event_reviewed_kinds_schedule_id_fkey"
+            columns: ["schedule_id"]
+            isOneToOne: true
+            referencedRelation: "_resident_activity_visits"
+            referencedColumns: ["schedule_id"]
+          },
+          {
+            foreignKeyName: "resident_club_event_reviewed_kinds_schedule_id_fkey"
+            columns: ["schedule_id"]
+            isOneToOne: true
+            referencedRelation: "_resident_club_event_backfill_candidates"
+            referencedColumns: ["schedule_id"]
+          },
+          {
+            foreignKeyName: "resident_club_event_reviewed_kinds_schedule_id_fkey"
+            columns: ["schedule_id"]
+            isOneToOne: true
+            referencedRelation: "schedules"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      resident_club_event_rollback_defs: {
+        Row: {
+          installed_definition: string | null
+          object_name: string
+          prior_definition: string
+        }
+        ComputedFields: never
+        Insert: {
+          installed_definition?: string | null
+          object_name: string
+          prior_definition: string
+        }
+        Update: {
+          installed_definition?: string | null
+          object_name?: string
+          prior_definition?: string
+        }
+        Relationships: []
+      }
+      resident_crash_test_rollback_defs: {
+        Row: {
+          installed_definition: string | null
+          object_name: string
+          prior_definition: string
+        }
+        ComputedFields: never
+        Insert: {
+          installed_definition?: string | null
+          object_name: string
+          prior_definition: string
+        }
+        Update: {
+          installed_definition?: string | null
+          object_name?: string
+          prior_definition?: string
+        }
+        Relationships: []
+      }
+      resident_reward_awards: {
+        Row: {
+          award_kind: string
+          coins: number
+          created_at: string
+          created_by: string | null
+          history: NonNullable<Json>
+          id: string
+          points: number
+          reversed_at: string | null
+          reversed_by: string | null
+          schedule_id: string | null
+          status: string
+          updated_at: string
+          user_id: string
+          week_start: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          award_kind: string
+          coins?: number
+          created_at?: string
+          created_by?: string | null
+          history?: NonNullable<Json>
+          id?: string
+          points?: number
+          reversed_at?: string | null
+          reversed_by?: string | null
+          schedule_id?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+          week_start?: string | null
+        }
+        Update: {
+          award_kind?: string
+          coins?: number
+          created_at?: string
+          created_by?: string | null
+          history?: NonNullable<Json>
+          id?: string
+          points?: number
+          reversed_at?: string | null
+          reversed_by?: string | null
+          schedule_id?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+          week_start?: string | null
+        }
+        Relationships: []
+      }
+      resident_reward_goals: {
+        Row: {
+          reward_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          reward_id: string
+          user_id: string
+        }
+        Update: {
+          reward_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "resident_reward_goals_reward_id_fkey"
+            columns: ["reward_id"]
+            isOneToOne: false
+            referencedRelation: "rewards"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       reward_requests: {
         Row: {
           admin_comment: string | null
@@ -3511,6 +3866,7 @@ export type Database = {
           user_comment: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           admin_comment?: string | null
           cost_coins: number
@@ -3563,6 +3919,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           cost_coins: number
           created_at?: string
@@ -3601,6 +3958,7 @@ export type Database = {
           role_assigned: Database["public"]["Enums"]["user_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           assigned_at?: string
@@ -3623,7 +3981,7 @@ export type Database = {
       }
       schedule_participants: {
         Row: {
-          attendance_history: Json
+          attendance_history: NonNullable<Json>
           attended: boolean | null
           attended_marked_at: string | null
           attended_marked_by: string | null
@@ -3634,8 +3992,9 @@ export type Database = {
           self_marked_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
-          attendance_history?: Json
+          attendance_history?: NonNullable<Json>
           attended?: boolean | null
           attended_marked_at?: string | null
           attended_marked_by?: string | null
@@ -3647,7 +4006,7 @@ export type Database = {
           user_id: string
         }
         Update: {
-          attendance_history?: Json
+          attendance_history?: NonNullable<Json>
           attended?: boolean | null
           attended_marked_at?: string | null
           attended_marked_by?: string | null
@@ -3665,6 +4024,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "paid_bookings"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "schedule_participants_schedule_id_fkey"
+            columns: ["schedule_id"]
+            isOneToOne: false
+            referencedRelation: "_resident_activity_visits"
+            referencedColumns: ["schedule_id"]
+          },
+          {
+            foreignKeyName: "schedule_participants_schedule_id_fkey"
+            columns: ["schedule_id"]
+            isOneToOne: false
+            referencedRelation: "_resident_club_event_backfill_candidates"
+            referencedColumns: ["schedule_id"]
           },
           {
             foreignKeyName: "schedule_participants_schedule_id_fkey"
@@ -3704,6 +4077,7 @@ export type Database = {
           updated_at: string
           week_anchor: string | null
         }
+        ComputedFields: never
         Insert: {
           activity_type: string
           booking_mode?: string
@@ -3797,6 +4171,7 @@ export type Database = {
           stream_type: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -3836,6 +4211,7 @@ export type Database = {
           verified: boolean | null
           verified_by: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -3873,6 +4249,7 @@ export type Database = {
           week_end: string
           week_start: string
         }
+        ComputedFields: never
         Insert: {
           captain_user_id: string
           created_at?: string | null
@@ -3898,6 +4275,13 @@ export type Database = {
             foreignKeyName: "team_weekly_summaries_captain_user_id_fkey"
             columns: ["captain_user_id"]
             isOneToOne: false
+            referencedRelation: "_resident_activity_ranks"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "team_weekly_summaries_captain_user_id_fkey"
+            columns: ["captain_user_id"]
+            isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["user_id"]
           },
@@ -3918,6 +4302,7 @@ export type Database = {
           payload: Json | null
           telegram_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           event_type: string
@@ -3942,6 +4327,7 @@ export type Database = {
           referral_code: string | null
           telegram_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           expires_at?: string
@@ -3975,6 +4361,7 @@ export type Database = {
           telegram_username: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -4026,6 +4413,7 @@ export type Database = {
           updated_at: string
           video_url: string | null
         }
+        ComputedFields: never
         Insert: {
           consent_date?: string | null
           consent_given?: boolean | null
@@ -4075,6 +4463,7 @@ export type Database = {
           special_requirements: Json | null
           totem_type: Database["public"]["Enums"]["totem_type"]
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -4118,6 +4507,7 @@ export type Database = {
           status: string
           team_member_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           current_light: string
@@ -4166,6 +4556,7 @@ export type Database = {
           sort_order: number | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           bio?: string | null
           created_at?: string
@@ -4207,6 +4598,7 @@ export type Database = {
           name: string
           points_reward: number | null
         }
+        ComputedFields: never
         Insert: {
           category: string
           created_at?: string
@@ -4249,6 +4641,7 @@ export type Database = {
           verified: boolean | null
           verified_by: string | null
         }
+        ComputedFields: never
         Insert: {
           activity_type?: string | null
           created_at?: string
@@ -4298,6 +4691,13 @@ export type Database = {
             foreignKeyName: "training_sessions_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
+            referencedRelation: "_resident_activity_ranks"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "training_sessions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["user_id"]
           },
@@ -4321,6 +4721,7 @@ export type Database = {
           user_id: string
           verified_by: string | null
         }
+        ComputedFields: never
         Insert: {
           achievement_id: string
           earned_at?: string | null
@@ -4353,6 +4754,13 @@ export type Database = {
             foreignKeyName: "user_achievements_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
+            referencedRelation: "_resident_activity_ranks"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "user_achievements_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["user_id"]
           },
@@ -4377,6 +4785,7 @@ export type Database = {
           verified: boolean | null
           verified_by: string | null
         }
+        ComputedFields: never
         Insert: {
           activity_id: string
           completed_at?: string
@@ -4421,6 +4830,7 @@ export type Database = {
           result_data: Json | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           challenge_id: string
           completed_at?: string | null
@@ -4455,6 +4865,13 @@ export type Database = {
             foreignKeyName: "user_challenges_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
+            referencedRelation: "_resident_activity_ranks"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "user_challenges_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["user_id"]
           },
@@ -4480,6 +4897,7 @@ export type Database = {
           total_points: number | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           bjj_points?: number | null
           bjj_sessions_attended?: number | null
@@ -4528,6 +4946,7 @@ export type Database = {
           role: Database["public"]["Enums"]["user_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           assigned_at?: string
           assigned_by?: string | null
@@ -4555,6 +4974,7 @@ export type Database = {
           totem_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           assigned_at?: string
           assigned_by?: string | null
@@ -4597,6 +5017,7 @@ export type Database = {
           user_id: string
           week_start: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           edited_text?: string | null
@@ -4624,6 +5045,13 @@ export type Database = {
             foreignKeyName: "weekly_summaries_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
+            referencedRelation: "_resident_activity_ranks"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "weekly_summaries_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["user_id"]
           },
@@ -4642,6 +5070,7 @@ export type Database = {
           participant_id: string
           start_date: string
         }
+        ComputedFields: never
         Insert: {
           completion_percentage?: number | null
           created_at?: string
@@ -4699,6 +5128,7 @@ export type Database = {
           verified_by: string | null
           zakal_subtype: Database["public"]["Enums"]["zakal_subtype"] | null
         }
+        ComputedFields: never
         Insert: {
           activity_date?: string
           activity_type_new?:
@@ -4765,6 +5195,7 @@ export type Database = {
           requirements_met: Json | null
           totem_type: Database["public"]["Enums"]["totem_type"]
         }
+        ComputedFields: never
         Insert: {
           earned_at?: string
           id?: string
@@ -4803,6 +5234,7 @@ export type Database = {
           user_id: string | null
           weight_kg: number | null
         }
+        ComputedFields: never
         Insert: {
           birth_date?: string | null
           created_at?: string
@@ -4841,17 +5273,161 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      _resident_activity_awards: {
+        Row: {
+          award_kind: string | null
+          coins: number | null
+          created_at: string | null
+          created_by: string | null
+          history: Json | null
+          id: string | null
+          points: number | null
+          reversed_at: string | null
+          reversed_by: string | null
+          schedule_id: string | null
+          status: string | null
+          updated_at: string | null
+          user_id: string | null
+          week_start: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          award_kind?: string | null
+          coins?: number | null
+          created_at?: string | null
+          created_by?: string | null
+          history?: Json | null
+          id?: string | null
+          points?: number | null
+          reversed_at?: string | null
+          reversed_by?: string | null
+          schedule_id?: string | null
+          status?: string | null
+          updated_at?: string | null
+          user_id?: string | null
+          week_start?: string | null
+        }
+        Update: {
+          award_kind?: string | null
+          coins?: number | null
+          created_at?: string | null
+          created_by?: string | null
+          history?: Json | null
+          id?: string | null
+          points?: number | null
+          reversed_at?: string | null
+          reversed_by?: string | null
+          schedule_id?: string | null
+          status?: string | null
+          updated_at?: string | null
+          user_id?: string | null
+          week_start?: string | null
+        }
+        Relationships: []
+      }
+      _resident_activity_full_weeks: {
+        Row: {
+          credit_week: string | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      _resident_activity_ranks: {
+        Row: {
+          points: number | null
+          position: number | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      _resident_activity_visits: {
+        Row: {
+          club_kind: string | null
+          credit_week: string | null
+          schedule_id: string | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      _resident_club_event_backfill_candidates: {
+        Row: {
+          club_kind: string | null
+          coins: number | null
+          confirmed_by: string | null
+          points: number | null
+          schedule_id: string | null
+          start_time: string | null
+          title: string | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
     }
     Functions: {
-      accept_codex_web: { Args: never; Returns: string }
+      _resident_activity_start: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      _resident_apply_club_event_award: {
+        Args: {
+          p_actor: string
+          p_attended: boolean
+          p_origin?: string
+          p_schedule_id: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
+      _resident_apply_training_award: {
+        Args: {
+          p_actor: string
+          p_attended: boolean
+          p_schedule_id: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
+      _resident_club_event_rate: {
+        Args: { p_kind: string }
+        Returns: {
+          coins: number
+          points: number
+        }[]
+      }
+      _resident_effective_club_event_kind: {
+        Args: { p_kind: string; p_schedule_id: string }
+        Returns: string
+      }
+      _resident_week_coin_op: {
+        Args: {
+          p_actor: string
+          p_amount: number
+          p_reason: string
+          p_rule_id: string
+          p_user_id: string
+        }
+        Returns: string
+      }
+      accept_codex_web: { Args: Record<PropertyKey, never>; Returns: string }
       admin_adjust_coins: {
         Args: { p_amount: number; p_reason: string; p_user_id: string }
         Returns: number
       }
+      admin_confirm_paid_intensive_referral: {
+        Args: { p_lead_id: string; p_participant_user_id: string }
+        Returns: Json
+      }
       admin_confirm_referral: { Args: { p_lead_id: string }; Returns: Json }
+      admin_get_paid_intensive_referral_candidate: {
+        Args: { p_lead_id: string }
+        Returns: Json
+      }
       admin_list_coin_balances: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           balance: number
           display_name: string
@@ -4866,7 +5442,7 @@ export type Database = {
         }[]
       }
       admin_list_path_game_access_requests: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           access_requested_at: string
           access_reviewed_at: string
@@ -4876,6 +5452,10 @@ export type Database = {
           display_name: string
         }[]
       }
+      admin_reverse_paid_intensive_referral: {
+        Args: { p_lead_id: string; p_reason: string }
+        Returns: Json
+      }
       admin_review_path_game_access: {
         Args: { p_review_note?: string; p_status: string; p_user_id: string }
         Returns: Json
@@ -4884,7 +5464,10 @@ export type Database = {
         Args: { p_approved: boolean; p_user_id: string }
         Returns: undefined
       }
-      auto_cleanup_contact_submissions: { Args: never; Returns: undefined }
+      auto_cleanup_contact_submissions: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       award_coins_by_rule: {
         Args: {
           p_amount_override?: number
@@ -4937,8 +5520,14 @@ export type Database = {
           user_id: string
         }[]
       }
-      cleanup_expired_sessions: { Args: never; Returns: undefined }
-      cleanup_old_audit_logs: { Args: never; Returns: undefined }
+      cleanup_expired_sessions: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      cleanup_old_audit_logs: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       club_recurring_can_manage: {
         Args: { p_user_id: string }
         Returns: boolean
@@ -5047,6 +5636,10 @@ export type Database = {
         Returns: Json
       }
       ensure_referral_code: { Args: { _user_id: string }; Returns: string }
+      founder_cancel_event_web: {
+        Args: { p_schedule_id: string }
+        Returns: Json
+      }
       founder_confirm_attendance: {
         Args: { p_marks: Json; p_schedule_id: string }
         Returns: Json
@@ -5068,7 +5661,7 @@ export type Database = {
         Returns: Json
       }
       get_ascetic_for_user: { Args: { p_telegram_id: string }; Returns: Json }
-      get_ascetic_web: { Args: never; Returns: Json }
+      get_ascetic_web: { Args: Record<PropertyKey, never>; Returns: Json }
       get_broadcast_audience: {
         Args: { filter_json: Json }
         Returns: {
@@ -5076,14 +5669,17 @@ export type Database = {
           user_ids: string[]
         }[]
       }
-      get_challenges_web: { Args: never; Returns: Json }
+      get_challenges_web: { Args: Record<PropertyKey, never>; Returns: Json }
       get_checkpoint_web: {
         Args: { p_checkpoint_type?: string }
         Returns: Json
       }
       get_homework_for_user: { Args: { p_telegram_id: string }; Returns: Json }
-      get_homework_web: { Args: never; Returns: Json }
-      get_intensive_history_web: { Args: never; Returns: Json }
+      get_homework_web: { Args: Record<PropertyKey, never>; Returns: Json }
+      get_intensive_history_web: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       get_journal_for_user: {
         Args: { p_date?: string; p_telegram_id: string }
         Returns: Json
@@ -5109,9 +5705,12 @@ export type Database = {
           payload: Json
         }[]
       }
-      get_path_game_access_state: { Args: never; Returns: Json }
+      get_path_game_access_state: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       get_profile_for_user: { Args: { p_telegram_id: string }; Returns: Json }
-      get_profile_web: { Args: never; Returns: Json }
+      get_profile_web: { Args: Record<PropertyKey, never>; Returns: Json }
       get_public_rating_breakdown: {
         Args: { p_user_ids: string[] }
         Returns: {
@@ -5121,11 +5720,46 @@ export type Database = {
         }[]
       }
       get_pyramid_for_user: { Args: { p_telegram_id: string }; Returns: Json }
-      get_pyramid_web: { Args: never; Returns: Json }
+      get_pyramid_web: { Args: Record<PropertyKey, never>; Returns: Json }
       get_rating_for_user: { Args: { p_telegram_id: string }; Returns: Json }
-      get_rating_web: { Args: never; Returns: Json }
+      get_rating_web: { Args: Record<PropertyKey, never>; Returns: Json }
+      get_resident_activity_dashboard_web: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      get_resident_activity_rating_web: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      get_resident_activity_rewards_web: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      get_resident_activity_schedule_history_web: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       get_resident_checkins_web: { Args: { p_weeks?: number }; Returns: Json }
-      get_resident_rating_web: { Args: never; Returns: Json }
+      get_resident_dashboard_web: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      get_resident_rating_web: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      get_resident_referral_summary_web: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      get_resident_rewards_web: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      get_resident_schedule_history_web: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       get_rules_for_user: {
         Args: { p_user_id: string }
         Returns: {
@@ -5135,7 +5769,7 @@ export type Database = {
           title: string
         }[]
       }
-      get_rules_web: { Args: never; Returns: Json }
+      get_rules_web: { Args: Record<PropertyKey, never>; Returns: Json }
       get_schedule_for_user: {
         Args: { p_days?: number; p_from?: string; p_telegram_id: string }
         Returns: Json
@@ -5144,7 +5778,7 @@ export type Database = {
         Args: { p_days?: number; p_from?: string }
         Returns: Json
       }
-      get_shop_web: { Args: never; Returns: Json }
+      get_shop_web: { Args: Record<PropertyKey, never>; Returns: Json }
       get_stream_team_ratings: {
         Args: { p_stream_id: string }
         Returns: {
@@ -5302,7 +5936,7 @@ export type Database = {
         }
         Returns: Json
       }
-      paid_events_web: { Args: never; Returns: Json }
+      paid_events_web: { Args: Record<PropertyKey, never>; Returns: Json }
       paid_expire_stale_holds: {
         Args: { p_schedule_id: string }
         Returns: undefined
@@ -5312,14 +5946,20 @@ export type Database = {
         Args: { p_reward_id: string; p_user_comment?: string }
         Returns: Json
       }
-      recalculate_all_ranks: { Args: never; Returns: undefined }
+      recalculate_all_ranks: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       recalculate_stream_ratings: {
         Args: { p_stream_id: string }
         Returns: undefined
       }
       register_for_event_web: { Args: { p_schedule_id: string }; Returns: Json }
       request_attendance_web: { Args: { p_schedule_id: string }; Returns: Json }
-      request_path_game_access: { Args: never; Returns: Json }
+      request_path_game_access: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       review_homework_submission: {
         Args: {
           p_admin_comment?: string
@@ -5415,6 +6055,7 @@ export type Database = {
         Args: { p_schedule_id: string; p_user_id: string }
         Returns: Json
       }
+      set_resident_goal_web: { Args: { p_reward_id: string }; Returns: Json }
       submit_homework:
         | {
             Args: {
@@ -5448,6 +6089,16 @@ export type Database = {
       submit_mastermind_track_entry_web: {
         Args: { p_my_tasks?: string; p_summary: string; p_track_id: string }
         Returns: Json
+      }
+      submit_resident_referral: {
+        Args: {
+          p_code: string
+          p_comment: string
+          p_name: string
+          p_phone: string
+          p_telegram: string
+        }
+        Returns: undefined
       }
       take_ascetic: {
         Args: { p_telegram_id: string; p_text: string }
