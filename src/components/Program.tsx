@@ -53,6 +53,34 @@ const programs = [
   },
 ];
 
+// Из чего состоит интенсив. Без дат и расписания: состав потока уточняется отдельно.
+const focusAreas = [
+  {
+    title: 'Физическое развитие',
+    description: 'Кикбоксинг, джиу-джитсу, пробежки и закаливание: сила, выносливость, координация и скорость реакции.',
+  },
+  {
+    title: 'Работа с Пирамидой',
+    description: 'Шесть уровней — от окружения до миссии. Разбираем, что в поведении и мышлении мешает расти, и переводим это в действия.',
+  },
+  {
+    title: 'Практические занятия',
+    description: 'Работа в парах, спарринги и отработка реальных сценариев — навык закрепляется действием, а не теорией.',
+  },
+  {
+    title: 'Нутрициология',
+    description: 'Основы мужского питания, рацион под цель, витамины и гидратация, разбор мифов и вредных привычек.',
+  },
+  {
+    title: 'Безопасность',
+    description: 'Тактическая медицина и первая помощь, самооборона разрешёнными средствами и её правовые границы.',
+  },
+  {
+    title: 'Командные испытания',
+    description: 'Выезды, челленджи и финальные испытания: проверка характера и умения действовать вместе.',
+  },
+];
+
 interface ProgramImageProps {
   src: string;
   webp?: string;
@@ -104,9 +132,25 @@ export const Program: React.FC = () => {
           </p>
         </div>
 
+        <div className="mt-6 md:mt-10">
+          <h3 className="text-black text-base md:text-xl font-bold">Что входит в 60 дней</h3>
+          <ol className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 md:gap-4">
+            {focusAreas.map(({ title, description }, index) => (
+              <li key={title} className="rounded-lg border-l-4 border-kamp-primary bg-white p-4 shadow-soft md:p-5">
+                <p aria-hidden="true" className="text-xs font-bold tabular-nums tracking-[0.2em] text-kamp-primary">
+                  {String(index + 1).padStart(2, '0')}
+                </p>
+                <h4 className="mt-1 text-sm font-bold text-black md:text-base">{title}</h4>
+                <p className="mt-2 text-sm text-gray-700">{description}</p>
+              </li>
+            ))}
+          </ol>
+          <h3 className="mt-8 text-black text-base md:text-xl font-bold">Направления программы</h3>
+        </div>
+
         {isMobile ? (
           // Mobile layout - vertical with scroll to content
-          <div className="mt-6 space-y-4 reveal-on-scroll">
+          <div className="mt-4 space-y-4 reveal-on-scroll">
             <div className="space-y-2">
               {programs.map((program) => (
                 <button
@@ -154,7 +198,7 @@ export const Program: React.FC = () => {
           </div>
         ) : (
           // Desktop layout - side by side
-          <div className="mt-12 grid md:grid-cols-3 gap-8 reveal-on-scroll">
+          <div className="mt-5 grid md:grid-cols-3 gap-8 reveal-on-scroll">
             <div className="md:col-span-1 space-y-4">
               {programs.map((program) => (
                 <button

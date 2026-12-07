@@ -1,18 +1,32 @@
 import outing from '@/assets/gallery/kamp-2.jpg';
 import sparring from '@/assets/gallery/kamp-10.jpg';
 
-const pillars = [
+const directions = [
   {
-    title: 'Мужское окружение',
-    description: 'Мужчины, на которых можно опереться. Здесь общаются, делятся опытом и поддерживают друг друга.',
+    title: 'Бизнес и развитие',
+    items: [
+      'Мастермайнды',
+      'Лекции приглашённых спикеров',
+      'Бизнес-мероприятия',
+      'Обмен опытом и поддержка предпринимателей',
+    ],
   },
   {
-    title: 'Система развития',
-    description: 'Регулярные тренировки, совместные мероприятия и новые задачи помогают сохранять дисциплину после интенсива.',
+    title: 'Мужские мероприятия',
+    items: ['Пейнтбол', 'Стрельбище', 'Баня', 'Совместные выезды и испытания'],
   },
   {
-    title: 'Принадлежность к клубу',
-    description: 'Внутренняя культура, традиции и совместные испытания. Быть частью КЭМП — значит участвовать в жизни клуба.',
+    title: 'Семья и традиции',
+    items: [
+      'Семейные мероприятия и поездки',
+      'Выезды за грибами и ягодами',
+      'Путешествия с семьями: Юрьевские пещеры, Богатырская застава',
+      'Семейные ценности — часть философии клуба',
+    ],
+  },
+  {
+    title: 'Спорт и окружение',
+    items: ['Регулярные тренировки', 'Единоборства', 'Дисциплина и взаимная поддержка'],
   },
 ];
 
@@ -56,14 +70,25 @@ export function ClosedClub() {
           />
         </div>
 
-        <ul className="mt-7 grid gap-5 md:grid-cols-3">
-          {pillars.map(({ title, description }) => (
-            <li key={title} className="border-t border-white/15 pt-4">
-              <h3 className="text-base md:text-xl">{title}</h3>
-              <p className="mt-2">{description}</p>
+        <h3 className="mt-9 text-base md:text-xl">Четыре направления клубной жизни</h3>
+        <ol className="mt-5 grid gap-x-8 gap-y-7 sm:grid-cols-2 lg:grid-cols-4">
+          {directions.map(({ title, items }, index) => (
+            <li key={title} className="border-t-2 border-kamp-primary pt-4">
+              <p aria-hidden="true" className="text-xs font-bold tabular-nums tracking-[0.2em] text-kamp-accent">
+                {String(index + 1).padStart(2, '0')}
+              </p>
+              <h4 className="mt-1 text-base font-extrabold uppercase text-white md:text-lg">{title}</h4>
+              <ul className="mt-3 space-y-2 text-sm text-gray-300 md:text-base">
+                {items.map(item => (
+                  <li key={item} className="flex gap-2">
+                    <span aria-hidden="true" className="mt-[0.6em] h-1 w-1 flex-none rounded-full bg-kamp-primary" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
             </li>
           ))}
-        </ul>
+        </ol>
 
         <a
           href="#contact-form"

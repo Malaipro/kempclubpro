@@ -125,16 +125,24 @@
 .kemp-home-hero__nomination {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 14px;
+  gap: 10px 16px;
   align-items: center;
-  margin-top: 16px;
-  color: var(--hero-muted);
-  font-size: 0.75rem;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 20px;
+  padding: 12px 16px;
+  border: 1px solid rgb(255 255 255 / 0.22);
+  border-left: 3px solid var(--hero-accent);
+  color: var(--hero-text);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .kemp-home-hero__nomination img {
-  width: 124px;
-  height: 42px;
+  width: 176px;
+  height: 60px;
   object-fit: contain;
 }
 
