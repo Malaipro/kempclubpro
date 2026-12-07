@@ -1,5 +1,5 @@
 import outing from '@/assets/gallery/club-lake-outing.jpg.asset.json';
-import sparring from '@/assets/gallery/kamp-10.jpg';
+import sparring from '@/assets/gallery/club-gym-group.jpg.asset.json';
 
 const directions = [
   {
@@ -60,13 +60,13 @@ export function ClosedClub() {
             className="aspect-[4/3] w-full rounded-md object-cover object-[center_66%] md:aspect-[16/7]"
           />
           <img
-            src={sparring}
-            alt="Участники КЭМП тренируются в спарринге под наблюдением тренера"
-            width={1600}
-            height={1200}
+            src={sparring.url}
+            alt="Участники КЭМП в зале единоборств после тренировки"
+            width={1280}
+            height={959}
             loading="lazy"
             decoding="async"
-            className="aspect-[4/3] w-full rounded-md object-cover md:aspect-[16/7]"
+            className="aspect-[4/3] w-full rounded-md object-cover object-[center_74%] md:aspect-[16/7]"
           />
         </div>
 
