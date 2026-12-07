@@ -1,78 +1,102 @@
+import { useEffect, useRef, type MouseEvent } from 'react';
+import heroPhoto from '@/assets/gallery/kamp-12.jpg';
+import './Hero.css';
 
-import React, { useEffect, useState } from 'react';
-import { VideoBackground } from './ui/VideoBackground';
+export const Hero = () => {
+  const stopWaiting = useRef<(() => void) | null>(null);
 
-export const Hero: React.FC = () => {
-  const [isLoaded, setIsLoaded] = useState(false);
+  useEffect(() => () => stopWaiting.current?.(), []);
 
-  useEffect(() => {
-    setIsLoaded(true);
-  }, []);
+  function followSection(event: MouseEvent<HTMLAnchorElement>, id: string) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 
-  const scrollToSection = (sectionId: string) => {
-    const programSection = document.getElementById(sectionId);
-    if (programSection) {
-      window.scrollTo({
-        top: programSection.offsetTop - 80,
-        behavior: 'smooth'
-      });
+    event.preventDefault();
+    event.stopPropagation();
+    stopWaiting.current?.();
+
+    function scrollWhenReady() {
+      const section = document.getElementById(id);
+      if (!section) return false;
+
+      // Native fragment navigation updates history and the starting point for keyboard navigation.
+      if (window.location.hash === '#' + id) {
+        section.scrollIntoView();
+      } else {
+        window.location.hash = id;
+      }
+      return true;
     }
-  };
+
+    if (scrollWhenReady()) return;
+
+    // Both destinations are mounted by the existing lazy sections of the landing page.
+    const observer = new MutationObserver(() => {
+      if (scrollWhenReady()) stop();
+    });
+
+    function stop() {
+      observer.disconnect();
+      window.clearTimeout(timeout);
+      stopWaiting.current = null;
+    }
+
+    const timeout = window.setTimeout(stop, 5000);
+    stopWaiting.current = stop;
+    observer.observe(document.querySelector('main') ?? document.body, { childList: true, subtree: true });
+  }
 
   return (
-    <VideoBackground
-      imageUrl="/lovable-uploads/897a2b54-4b4a-4946-a08b-5c76b0474438.png"
-      overlayColor="rgba(0, 0, 0, 0.7)"
-      className="h-[90vh] md:h-screen flex items-center justify-center"
-    >
-      <div className="kamp-container text-center mx-auto px-4 md:px-8">
-        <div className={`space-y-6 max-w-4xl mx-auto transition-all duration-1000 ${isLoaded ? 'opacity-100' : 'opacity-0 translate-y-10'}`}>
-          <span className="inline-block text-white/80 text-xs md:text-base font-semibold uppercase tracking-wider mb-2 px-3 py-1 md:px-4 md:py-1.5 rounded-full bg-kamp-primary/80 backdrop-blur-sm">
-            Клуб Эффективного Мужского Прогресса
-          </span>
-          
-          <h1 className="text-3xl md:text-5xl lg:text-6xl text-white font-display font-bold leading-tight text-center">
-            <img 
-              src="/lovable-uploads/dc02efeb-43ee-450d-a695-096ffa5ee61c.png" 
-              alt="КЭМП Logo" 
-              className="w-12 h-12 md:w-16 md:h-16 lg:w-20 lg:h-20 object-contain inline-block mr-3 md:mr-4"
-            />КЭМП — мужской клуб
-            <span className="text-gradient bg-gradient-to-r from-kamp-accent to-kamp-primary"> непрерывного развития</span>
+    <section className="kemp-home-hero" aria-labelledby="kemp-home-hero-title">
+      <div className="kemp-home-hero__grid">
+        <div className="kemp-home-hero__copy">
+          <p className="kemp-home-hero__eyebrow">КЭМП · Клуб Эффективного Мужского Прогресса</p>
+          <h1 id="kemp-home-hero-title">
+            <span>МЕНЯЕШЬ СЕБЯ<b>.</b></span>{' '}
+            <span>МЕНЯЕТСЯ УРОВЕНЬ ТВОЕЙ ЖИЗНИ</span>
           </h1>
+          <p className="kemp-home-hero__subtitle">
+            Мужское окружение. Дисциплина. Характер. Физическое и ментальное развитие.
+          </p>
+          <p className="kemp-home-hero__lead">
+            60-дневный интенсив — начало пути в закрытый мужской клуб.
+          </p>
 
-          <p className="text-xl md:text-3xl text-white font-display font-extrabold uppercase tracking-wider">
-            Сильнее каждый день.
-          </p>
-          
-          <p className="text-base md:text-xl text-gray-300 max-w-3xl mx-auto font-light">
-            Закрытое мужское сообщество, где развивают тело, мышление и характер. Твой путь начинается с 60-дневного интенсива и продолжается в клубе.
-          </p>
-          
-          <div className="flex flex-col sm:flex-row justify-center gap-3 md:gap-4 pt-4">
-            <button 
-              onClick={() => scrollToSection('contact')}
-              className="kamp-button-primary bg-kamp-primary hover:bg-opacity-90 text-center py-2.5 md:py-3"
+          <div className="kemp-home-hero__actions">
+            <a href="#trial" onClick={event => followSection(event, 'trial')}>
+              Записаться на бесплатную тренировку
+            </a>
+            <a
+              href="#contact-form"
+              onClick={event => followSection(event, document.getElementById('club') ? 'club' : 'contact-form')}
             >
-              Начать свой путь
-            </button>
-            <button 
-              onClick={() => scrollToSection('program')}
-              className="kamp-button-secondary text-white bg-black/60 border-white/20 hover:bg-black/80 py-2.5 md:py-3"
-            >
-              Узнать о программе
-            </button>
+              Познакомиться с клубом
+            </a>
           </div>
 
-          <div className="flex flex-col items-center gap-3 pt-4">
-            <p className="text-white/60 text-2xl md:text-3xl">Номинант премии</p>
-            <img 
-              src="/lovable-uploads/russia-opportunities-logo.svg" 
-              alt="Россия — страна возможностей" 
-              className="h-20 md:h-28 object-contain"
-            />
+          <dl className="kemp-home-hero__facts">
+            <div><dt>Город</dt><dd>Казань</dd></div>
+            <div><dt>Формат</dt><dd>Мужской клуб непрерывного развития</dd></div>
+            <div><dt>Следующий уровень</dt><dd>Закрытый мужской клуб после интенсива</dd></div>
+          </dl>
+
+          <div className="kemp-home-hero__nomination">
+            <span>Номинант премии</span>
+            <img src="/lovable-uploads/russia-opportunities-logo.svg" alt="Россия — страна возможностей" />
           </div>
         </div>
+
+        <figure className="kemp-home-hero__photo">
+          <img
+            src={heroPhoto}
+            alt="Участники клуба КЭМП в зале единоборств в Казани после тренировки"
+            width={1600}
+            height={1200}
+            decoding="async"
+            {...{ fetchpriority: 'high' }}
+          />
+          <figcaption>Тренировка клуба · Казань</figcaption>
+        </figure>
       </div>
-    </VideoBackground>
+    </section>
   );
 };
