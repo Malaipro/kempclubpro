@@ -14,7 +14,7 @@ export const DesktopNavigation: React.FC<DesktopNavigationProps> = ({
   scrollToSection 
 }) => {
   return (
-    <nav className="hidden md:flex items-center space-x-4 lg:space-x-6">
+    <nav aria-label="Разделы сайта" className="hidden md:flex items-center gap-3 lg:gap-6 whitespace-nowrap">
       {menuItems.map((item) => (
         item.href ? (
           <Link
@@ -38,9 +38,9 @@ export const DesktopNavigation: React.FC<DesktopNavigationProps> = ({
         href="https://t.me/Dmitriy116"
         target="_blank"
         rel="noopener noreferrer"
-        className="flex items-center text-black font-medium hover:text-kamp-accent transition-colors text-xs lg:text-sm"
+        className="inline-flex items-center gap-1.5 text-black font-medium hover:text-kamp-accent transition-colors text-xs lg:text-sm"
       >
-        <MessageSquare size={14} className="mr-1" />
+        <MessageSquare size={14} className="shrink-0" aria-hidden="true" />
         Задать вопрос
       </a>
     </nav>

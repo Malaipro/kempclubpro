@@ -1,10 +1,10 @@
 
 import React from 'react';
-import { MessageSquare, X } from 'lucide-react';
+import { MessageSquare } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { MenuItem } from './types';
 import { AuthButtons } from './AuthButtons';
-import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 
 interface MobileMenuProps {
   isOpen: boolean;
@@ -26,16 +26,8 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
 
   return (
     <Sheet open={isOpen} onOpenChange={setIsOpen}>
-      <SheetContent side="right" className="md:hidden w-full max-w-[85vw] pt-10 px-4 bg-white border-l border-gray-200 overflow-y-auto">
-        <div className="flex items-center justify-between mb-6">
-          <span className="font-bold text-lg text-black">Меню</span>
-          <button 
-            onClick={() => setIsOpen(false)} 
-            className="p-2 rounded-full text-gray-500 hover:bg-gray-100"
-          >
-            <X size={20} />
-          </button>
-        </div>
+      <SheetContent side="right" aria-describedby={undefined} className="w-full max-w-[min(85vw,24rem)] pt-10 px-4 bg-white border-l border-gray-200 overflow-y-auto">
+        <SheetTitle className="mb-6 text-black">Меню</SheetTitle>
         
         <nav className="flex flex-col space-y-1">
           {menuItems.map((item) => (

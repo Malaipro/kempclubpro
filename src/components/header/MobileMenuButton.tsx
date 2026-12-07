@@ -13,9 +13,11 @@ export const MobileMenuButton: React.FC<MobileMenuButtonProps> = ({
 }) => {
   return (
     <button 
-      className="text-black bg-white/80 backdrop-blur-sm focus:outline-none p-1.5 rounded-md hover:bg-white"
+      type="button"
+      className="inline-flex items-center justify-center rounded-md bg-white/80 p-1.5 text-black hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
       onClick={toggleMenu}
       aria-label={isOpen ? "Закрыть меню" : "Открыть меню"}
+      aria-expanded={isOpen}
     >
       {isOpen ? <X size={24} /> : <Menu size={24} />}
     </button>

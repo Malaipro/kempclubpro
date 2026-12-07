@@ -93,9 +93,9 @@
 .v2-pyramid .v2-pyramid-example { margin-top: 24px; padding-top: 20px; border-top: 1px solid hsl(var(--v2-line) / 0.14); }
 .v2-pyramid .v2-pyramid-example p:last-child { margin: 6px 0 0; font-size: 15px; line-height: 1.6; color: hsl(var(--v2-fg) / 0.82); }
 @media (min-width: 768px) { .v2-pyramid .v2-pyramid-example p:last-child { font-size: 16px; } }
-.v2-pyramid .v2-pyramid-links { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 24px 0 0; }
+.v2-pyramid .v2-pyramid-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 24px 0 0; }
 .v2-pyramid .v2-pyramid-links dt { font-size: 11px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: hsl(var(--v2-muted)); }
-.v2-pyramid .v2-pyramid-links dd { margin: 4px 0 0; font-size: 14px; font-weight: 600; line-height: 1.35; }
+.v2-pyramid .v2-pyramid-links dd { margin: 4px 0 0; color: hsl(var(--v2-fg)); font-size: 14px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
 
 @media (prefers-reduced-motion: reduce) {
   .v2-pyramid .v2-pyramid-panel-body { animation: none; }

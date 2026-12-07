@@ -70,77 +70,25 @@ export const Header: React.FC = () => {
     { id: 'program', label: 'Программа' },
     { id: 'results', label: 'Результаты' },
     { id: 'contact', label: 'Контакты' },
-    { id: 'dashboard', label: 'Личный кабинет', href: '/dashboard' }
   ];
 
-  // Mobile header styling
-  if (isMobile) {
-    return (
-      <header 
-        className={`fixed top-0 w-full z-50 transition-all duration-300 ${
-          isScrolled ? 'bg-white shadow-md' : 'bg-white/90 backdrop-blur-md'
-        } ${
-          isHeaderVisible ? 'translate-y-0' : '-translate-y-full'
-        }`}
-      >
-        <div className="kamp-container">
-          <div className="flex items-center justify-between py-2 h-14">
-            <Logo onClick={handleLogoClick} />
-            <div className="flex items-center space-x-2">
-              <AuthButtons />
-              <MobileMenuButton 
-                isOpen={isOpen} 
-                toggleMenu={toggleMenu} 
-              />
-            </div>
-          </div>
-        </div>
-
-        <MobileMenu 
-          isOpen={isOpen} 
-          menuItems={menuItems} 
-          scrollToSection={scrollToSection}
-          setIsOpen={setIsOpen}
-        />
-      </header>
-    );
-  }
-
-  // Desktop header
   return (
-    <header 
-      className={`fixed top-0 w-full z-50 transition-all duration-300 ${
-        isScrolled 
-          ? 'bg-white shadow-soft py-0.5 md:py-1'
-          : 'bg-white/90 backdrop-blur-md py-0.5 md:py-2'
-      } ${
-        isHeaderVisible ? 'translate-y-0' : '-translate-y-full'
-      }`}
+    <header
+      className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ${
+        isScrolled ? 'bg-white shadow-md' : 'bg-white/90 backdrop-blur-md'
+      } ${isHeaderVisible ? 'translate-y-0' : '-translate-y-full'}`}
     >
-      <div className="kamp-container">
-        <div className="flex items-center justify-between h-12 md:h-16">
-          <div className="flex items-center">
-            <Logo onClick={handleLogoClick} />
-          </div>
-
-          <DesktopNavigation 
-            menuItems={menuItems} 
-            scrollToSection={scrollToSection} 
-          />
-
-          <div className="flex items-center space-x-2">
-            <AuthButtons />
-            <MobileMenuButton 
-              isOpen={isOpen} 
-              toggleMenu={toggleMenu} 
-            />
-          </div>
+      <div className="kamp-container flex h-14 items-center justify-between gap-3 md:h-20 lg:gap-6">
+        <Logo onClick={handleLogoClick} />
+        <DesktopNavigation menuItems={menuItems} scrollToSection={scrollToSection} />
+        <div className="flex shrink-0 items-center gap-2 lg:gap-3">
+          <AuthButtons />
+          <MobileMenuButton isOpen={isOpen} toggleMenu={toggleMenu} />
         </div>
       </div>
-
-      <MobileMenu 
-        isOpen={isOpen} 
-        menuItems={menuItems} 
+      <MobileMenu
+        isOpen={isOpen}
+        menuItems={menuItems}
         scrollToSection={scrollToSection}
         setIsOpen={setIsOpen}
       />
