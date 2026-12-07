@@ -1,57 +1,112 @@
-import React, { useState, useRef } from 'react';
-import { ArrowRight, ChevronDown } from 'lucide-react';
-import { useIsMobile } from '@/hooks/use-mobile';
+import React, { useState } from 'react';
 import finalTrialsImage from '@/assets/final-trials.jpg';
 import finalTrialsImageWebp from '@/assets/final-trials.jpg?format=webp';
 import tacticalMedicineImage from '@/assets/tactical-medicine.jpg';
 import tacticalMedicineImageWebp from '@/assets/tactical-medicine.jpg?format=webp';
+import pyramidWorkImage from '@/assets/gallery/kamp-7.jpg';
+import shootingPlaceholderImage from '@/assets/gallery/kamp-2.jpg';
 
-const programs = [
+interface ProgramDirection {
+  id: number;
+  title: string;
+  /** Абзацы описания. */
+  description: string[];
+  /** Методическая последовательность или иная короткая строка под описанием. */
+  sequence?: string;
+  /** Выделенное примечание, например требования безопасности. */
+  note?: { title: string; text: string };
+  /** Фотография направления: чтобы заменить её, достаточно поменять это поле. */
+  image: string;
+  imageWebp?: string;
+}
+
+// Девять направлений 60-дневного интенсива. Без дат и расписания.
+// Нужны оригинальные фотографии КЭМП: 04 (временный кадр занятия в аудитории),
+// 05 (стоковое фото), 07 (временный общий кадр, съёмки стрельбища в проекте нет).
+const programs: ProgramDirection[] = [
   {
     id: 1,
-    title: 'Кикбоксинг',
-    description: 'Техника ударов, спарринги, работа в парах. Развитие координации и скорости реакции.',
-    image: 'https://www.fit-l.com/images/14-812bfw7mtbdl-sl1407.jpg',
-  },
-  {
-    id: 2,
-    title: 'Джиу-джитсу',
-    description: 'Это шахматы в мире единоборств. Изучение техники борьбы, захватов и удушения.',
+    title: 'Бразильское джиу-джитсу',
+    description: [
+      'Учимся сохранять спокойствие под давлением, работать в сложных положениях и принимать решения, когда сил недостаточно. Борьба развивает выдержку, технику и умение не сдаваться.',
+    ],
     image: 'https://imgur.com/9yxISfR.jpeg',
   },
   {
+    id: 2,
+    title: 'Кикбоксинг',
+    description: [
+      'Ударная техника, работа в парах, защита и контроль дистанции. Развиваем координацию, реакцию, уверенность и способность действовать собранно в условиях физического напряжения.',
+    ],
+    image: 'https://www.fit-l.com/images/14-812bfw7mtbdl-sl1407.jpg',
+  },
+  {
     id: 3,
-    title: 'Тактическая медицина и безопасность',
-    description: '⚔️ Самооборона с разрешёнными средствами\n\n🚨 Практика в реальных сценариях (улица, авто, семья)\n\n❌ Что делать нельзя: правовые риски\n\n🩹 Первая помощь: жгуты, повязки, эвакуация\n\n🔫 Тактическая игра с пейнтболом: работа в команде',
+    title: 'ОФП, выносливость и закаливание',
+    description: [
+      'Функциональные тренировки, развитие силы, выносливости и общей физической подготовки. Пробежки, утренний режим и практики закаливания помогают вырабатывать устойчивые привычки и дисциплину.',
+    ],
+    image: 'https://i.imgur.com/m3S48iw.jpeg',
+  },
+  {
+    id: 4,
+    title: 'Пирамида КЭМП — ментальное развитие',
+    description: [
+      'Работаем с поведением, способностями, убеждениями, ценностями, идентичностью и миссией. Через упражнения, домашние задания и обратную связь учимся лучше понимать себя и переводить решения в конкретные действия.',
+    ],
+    sequence: 'Окружение → Поведение → Способности → Убеждения и ценности → Идентичность → Миссия',
+    image: pyramidWorkImage,
+  },
+  {
+    id: 5,
+    title: 'Нутрициология и привычки',
+    description: [
+      'Разбираем основы питания, восстановления и режима. Учимся выстраивать рацион под собственные задачи, понимать потребности организма и закреплять привычки, которые помогают поддерживать здоровье и работоспособность.',
+    ],
+    image: 'https://images.unsplash.com/photo-1490645935967-10de6ba17061?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1000&q=80',
+  },
+  {
+    id: 6,
+    title: 'Тактическая медицина и личная безопасность',
+    description: [
+      'Практические занятия по первой помощи, действиям в нештатных ситуациях и основам самообороны. Развиваем способность сохранять самообладание, оценивать риски и действовать ответственно.',
+    ],
     image: tacticalMedicineImage,
     imageWebp: tacticalMedicineImageWebp,
   },
   {
-    id: 4,
-    title: 'Нутрициология',
-    description: '🥩 Основа мужского питания: белки, жиры, углеводы\n\n🧠 Питание для энергии, силы и концентрации\n\n🍽️ Рацион под цели: жиросжигание / набор / баланс\n\n💊 Витамины, БАДы, гидратация: что реально нужно\n\n🚫 Разбор мифов и вредных привычек в питании',
-    image: 'https://images.unsplash.com/photo-1490645935967-10de6ba17061?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1000&q=80',
+    id: 7,
+    title: 'Стрелковая подготовка',
+    description: [
+      'Практические занятия с несколькими видами настоящего огнестрельного оружия под руководством квалифицированного инструктора.',
+      'Участники знакомятся с правилами безопасного обращения с оружием, развивают концентрацию, самоконтроль и ответственность.',
+    ],
+    note: {
+      title: 'Безопасность — обязательное условие.',
+      text: 'Занятия проводятся на оборудованном стрельбище, под контролем инструктора, с предварительным инструктажем, соблюдением установленных правил и использованием необходимых средств защиты.',
+    },
+    image: shootingPlaceholderImage,
   },
   {
-    id: 5,
-    title: 'Выездные испытания',
-    description: 'Голубое озеро, баня, экстремальные челленджи. Закалка духа и командная работа.',
+    id: 8,
+    title: 'Командные испытания и выезды',
+    description: [
+      'Выходим из привычной обстановки: командные задачи, активные мероприятия, пейнтбол и испытания. Учимся взаимодействовать, брать ответственность и поддерживать товарищей в непривычных условиях.',
+    ],
     image: 'https://i.imgur.com/7yP7h13.jpeg',
   },
   {
-    id: 6,
-    title: 'Финальные испытания',
-    description: 'Краш-тест по джиу-джитсу и кикбоксингу. Гонка Героев - итоговое испытание всех навыков. Проверка физической и психологической готовности.',
+    id: 9,
+    title: 'Финальное испытание — «Гонка героев»',
+    description: [
+      'Завершающий вызов, где участники могут проверить физическую подготовку, выдержку и командную работу. Возможность увидеть собственный прогресс и оценить путь, который прошёл за время интенсива.',
+    ],
     image: finalTrialsImage,
     imageWebp: finalTrialsImageWebp,
   },
-  {
-    id: 7,
-    title: 'Пробежки и закаливание',
-    description: 'Утренние забеги, холодные ванны. Развитие дисциплины и стойкости.',
-    image: 'https://i.imgur.com/m3S48iw.jpeg',
-  },
 ];
+
+const directionNumber = (id: number) => String(id).padStart(2, '0');
 
 // Из чего состоит интенсив. Без дат и расписания: состав потока уточняется отдельно.
 const focusAreas = [
@@ -104,22 +159,6 @@ const ProgramImage: React.FC<ProgramImageProps> = ({ src, webp, alt, className }
 
 export const Program: React.FC = () => {
   const [activeProgram, setActiveProgram] = useState(programs[0]);
-  const contentRef = useRef<HTMLDivElement>(null);
-  const isMobile = useIsMobile();
-
-  const handleProgramClick = (program: typeof programs[0]) => {
-    setActiveProgram(program);
-    
-    // On mobile, scroll to content area after a short delay to allow state update
-    if (isMobile && contentRef.current) {
-      setTimeout(() => {
-        contentRef.current?.scrollIntoView({ 
-          behavior: 'smooth',
-          block: 'start'
-        });
-      }, 100);
-    }
-  };
 
   return (
     <section id="program" className="kamp-section bg-gray-50 py-10 md:py-16">
@@ -145,104 +184,84 @@ export const Program: React.FC = () => {
               </li>
             ))}
           </ol>
-          <h3 className="mt-8 text-black text-base md:text-xl font-bold">Направления программы</h3>
         </div>
 
-        {isMobile ? (
-          // Mobile layout - vertical with scroll to content
-          <div className="mt-4 space-y-4 reveal-on-scroll">
-            <div className="space-y-2">
-              {programs.map((program) => (
-                <button
-                  key={program.id}
-                  onClick={() => handleProgramClick(program)}
-                  className={`w-full text-left p-3 rounded-lg transition-all duration-300 flex items-center justify-between ${
-                    activeProgram.id === program.id 
-                    ? 'bg-white shadow-soft border-l-4 border-kamp-primary' 
-                    : 'bg-white/50 hover:bg-white hover:shadow-soft'
-                  }`}
-                >
-                  <div>
-                    <h3 className={`font-bold text-sm ${activeProgram.id === program.id ? 'text-kamp-primary' : 'text-gray-700'}`}>
+        <div className="mt-8 md:mt-12 reveal-on-scroll">
+          <h3 className="text-black text-lg md:text-2xl font-bold uppercase tracking-wide">Направления программы</h3>
+          <p className="mt-2 max-w-3xl text-sm md:text-base text-gray-700">
+            60 дней физического и ментального развития. Единоборства, работа над собой, практические навыки и испытания.
+            Каждый элемент программы помогает формировать дисциплину, характер и способность действовать.
+          </p>
+
+          <div className="mt-5 grid min-w-0 gap-4 md:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] md:items-start md:gap-6">
+            <div
+              role="group"
+              aria-label="Направления программы"
+              className="-mx-1 flex min-w-0 gap-2 overflow-x-auto px-1 pb-2 md:mx-0 md:flex-col md:gap-1.5 md:overflow-visible md:px-0 md:pb-0"
+            >
+              {programs.map((program) => {
+                const active = activeProgram.id === program.id;
+                return (
+                  <button
+                    key={program.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setActiveProgram(program)}
+                    className={`flex w-40 shrink-0 items-start gap-2 rounded-lg border-l-4 px-3 py-2.5 text-left transition-colors duration-200 md:w-full md:items-center md:gap-3 ${
+                      active
+                        ? 'border-kamp-primary bg-white shadow-soft'
+                        : 'border-transparent bg-white/60 hover:bg-white hover:shadow-soft'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`text-xs font-bold tabular-nums tracking-[0.15em] ${active ? 'text-kamp-primary' : 'text-gray-400'}`}
+                    >
+                      {directionNumber(program.id)}
+                    </span>
+                    <span className={`text-sm font-bold leading-snug ${active ? 'text-kamp-primary' : 'text-gray-700'}`}>
                       {program.title}
-                    </h3>
-                  </div>
-                  {activeProgram.id === program.id ? (
-                    <ChevronDown className="text-kamp-primary" size={16} />
-                  ) : (
-                    <ArrowRight className="text-gray-400" size={16} />
-                  )}
-                </button>
-              ))}
-            </div>
-            
-            <div ref={contentRef} className="pt-1 scroll-mt-16">
-              <div className="bg-white rounded-xl shadow-soft overflow-hidden">
-                <div className="h-48 relative">
-                  <ProgramImage
-                    src={activeProgram.image}
-                    webp={(activeProgram as { imageWebp?: string }).imageWebp}
-                    alt={activeProgram.title}
-                    className="w-full h-full object-cover transition-transform duration-700 ease-out transform hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent"></div>
-                  <div className="absolute bottom-0 left-0 p-4 text-white">
-                    <h3 className="text-lg font-bold">{activeProgram.title}</h3>
-                  </div>
-                </div>
-                <div className="p-4">
-                  <p className="text-gray-700 text-sm">{activeProgram.description}</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        ) : (
-          // Desktop layout - side by side
-          <div className="mt-5 grid md:grid-cols-3 gap-8 reveal-on-scroll">
-            <div className="md:col-span-1 space-y-4">
-              {programs.map((program) => (
-                <button
-                  key={program.id}
-                  onClick={() => handleProgramClick(program)}
-                  className={`w-full text-left p-5 rounded-lg transition-all duration-300 flex items-center ${
-                    activeProgram.id === program.id 
-                    ? 'bg-white shadow-soft border-l-4 border-kamp-primary' 
-                    : 'bg-white/50 hover:bg-white hover:shadow-soft'
-                  }`}
-                >
-                  <div>
-                    <h3 className={`font-bold ${activeProgram.id === program.id ? 'text-kamp-primary' : 'text-gray-700'}`}>
-                      {program.title}
-                    </h3>
-                  </div>
-                  <ArrowRight className={`ml-auto transition-transform ${
-                    activeProgram.id === program.id ? 'transform translate-x-1 text-kamp-primary' : 'text-gray-400'
-                  }`} size={18} />
-                </button>
-              ))}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
 
-            <div className="md:col-span-2">
-              <div className="bg-white rounded-xl shadow-soft overflow-hidden h-full">
-                <div className="h-64 md:h-80 relative">
-                  <ProgramImage
-                    src={activeProgram.image}
-                    webp={(activeProgram as { imageWebp?: string }).imageWebp}
-                    alt={activeProgram.title}
-                    className="w-full h-full object-cover transition-transform duration-700 ease-out transform hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent"></div>
-                  <div className="absolute bottom-0 left-0 p-6 text-white">
-                    <h3 className="text-2xl font-bold">{activeProgram.title}</h3>
-                  </div>
-                </div>
-                <div className="p-6">
-                  <p className="text-gray-700">{activeProgram.description}</p>
+            <article className="min-w-0 overflow-hidden rounded-xl bg-white shadow-soft">
+              <div className="relative aspect-[16/9] max-h-80 w-full overflow-hidden bg-gray-200">
+                <ProgramImage
+                  key={activeProgram.id}
+                  src={activeProgram.image}
+                  webp={activeProgram.imageWebp}
+                  alt={activeProgram.title}
+                  className="h-full w-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent"></div>
+                <div className="absolute bottom-0 left-0 p-4 text-white md:p-6">
+                  <p aria-hidden="true" className="text-xs font-bold tabular-nums tracking-[0.2em] text-white/80">
+                    {directionNumber(activeProgram.id)} / {directionNumber(programs.length)}
+                  </p>
+                  <h4 className="mt-1 text-lg font-bold md:text-2xl">{activeProgram.title}</h4>
                 </div>
               </div>
-            </div>
+              <div className="space-y-3 p-4 text-sm text-gray-700 md:p-6 md:text-base">
+                {activeProgram.description.map((paragraph) => (
+                  <p key={paragraph} className="text-gray-700">{paragraph}</p>
+                ))}
+                {activeProgram.sequence && (
+                  <p className="border-l-4 border-kamp-primary pl-3 text-sm font-semibold text-black">
+                    {activeProgram.sequence}
+                  </p>
+                )}
+                {activeProgram.note && (
+                  <p className="rounded-lg border-l-4 border-kamp-primary bg-gray-50 p-3 text-sm text-gray-700">
+                    <strong className="text-black">{activeProgram.note.title}</strong> {activeProgram.note.text}
+                  </p>
+                )}
+              </div>
+            </article>
           </div>
-        )}
+        </div>
       </div>
     </section>
   );
