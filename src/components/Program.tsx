@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
-import finalTrialsImage from '@/assets/final-trials.jpg';
-import finalTrialsImageWebp from '@/assets/final-trials.jpg?format=webp';
+import finalTrialsImage from '@/assets/final-trial-obstacle-course.jpg.asset.json';
 import tacticalMedicineImage from '@/assets/tactical-medicine.jpg';
 import tacticalMedicineImageWebp from '@/assets/tactical-medicine.jpg?format=webp';
 import pyramidWorkImage from '@/assets/gallery/kamp-7.jpg';
@@ -101,8 +100,7 @@ const programs: ProgramDirection[] = [
     description: [
       'Завершающий вызов, где участники могут проверить физическую подготовку, выдержку и командную работу. Возможность увидеть собственный прогресс и оценить путь, который прошёл за время интенсива.',
     ],
-    image: finalTrialsImage,
-    imageWebp: finalTrialsImageWebp,
+    image: finalTrialsImage.url,
   },
 ];
 
