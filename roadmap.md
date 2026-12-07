@@ -1,5 +1,7 @@
 # Tasks
 
+- [x] HIDE-CAPTAINS-01: temporarily omitted the captains section from the public homepage; content and photos retained, Preview checked at 1011 and 390 widths without publishing.
+
 - [x] Implement approved broadcast push in KEMP: audience targeting, existing VAPID secrets, history counts, event deep links; authenticated fixed-account provider test accepted 1/1. No publication or Telegram changes.
 - [x] Show event theme (or «Без темы») and Moscow time in the broadcast event selector, verified in the authenticated admin UI.
 - [x] Text push displayed on Dmitriy 116 iPhone after WebCrypto encryption fix; broadcast push re-enabled.
