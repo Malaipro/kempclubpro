@@ -4,7 +4,7 @@ import finalTrialsImageWebp from '@/assets/final-trials.jpg?format=webp';
 import tacticalMedicineImage from '@/assets/tactical-medicine.jpg';
 import tacticalMedicineImageWebp from '@/assets/tactical-medicine.jpg?format=webp';
 import pyramidWorkImage from '@/assets/gallery/kamp-7.jpg';
-import shootingPlaceholderImage from '@/assets/gallery/kamp-2.jpg';
+import shootingRangeImage from '@/assets/shooting-range-training.jpg.asset.json';
 
 interface ProgramDirection {
   id: number;
@@ -22,7 +22,7 @@ interface ProgramDirection {
 
 // Девять направлений 60-дневного интенсива. Без дат и расписания.
 // Нужны оригинальные фотографии КЭМП: 04 (временный кадр занятия в аудитории),
-// 05 (стоковое фото), 07 (временный общий кадр, съёмки стрельбища в проекте нет).
+// 05 (стоковое фото).
 const programs: ProgramDirection[] = [
   {
     id: 1,
@@ -85,7 +85,7 @@ const programs: ProgramDirection[] = [
       title: 'Безопасность — обязательное условие.',
       text: 'Занятия проводятся на оборудованном стрельбище, под контролем инструктора, с предварительным инструктажем, соблюдением установленных правил и использованием необходимых средств защиты.',
     },
-    image: shootingPlaceholderImage,
+    image: shootingRangeImage.url,
   },
   {
     id: 8,
