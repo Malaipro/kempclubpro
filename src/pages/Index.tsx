@@ -2,6 +2,7 @@
 import React, { useEffect, Suspense, lazy } from 'react';
 import { Link } from 'react-router-dom';
 import { Layout } from '@/components/Layout';
+import { HOME_TITLE } from '@/lib/homeSeo';
 import { Hero } from '@/components/Hero';
 import { AboutUs } from '@/components/AboutUs';
 import { Program } from '@/components/Program';
@@ -29,20 +30,8 @@ const SectionFallback = () => <div className="min-h-[200px]" aria-hidden="true" 
 
 const Index = () => {
   useEffect(() => {
-    // Set title in Russian
-    document.title = 'КЭМП - Клуб Эффективного Мужского Прогресса';
-    
-    // Add meta description for SEO and social networks
-    const metaDescription = document.createElement('meta');
-    metaDescription.name = 'description';
-    metaDescription.content = 'Вступай в клуб выносливости, дисциплины и лидерства. Тренировки по кикбоксингу, джиу-джитсу, выездные испытания, закаливание и реальные вызовы.';
-    document.head.appendChild(metaDescription);
-    
-    // Add viewport meta tag for improved mobile experience
-    const viewportMeta = document.createElement('meta');
-    viewportMeta.name = 'viewport';
-    viewportMeta.content = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no';
-    document.head.appendChild(viewportMeta);
+    // Метаданные главной задаёт index.html; здесь только возвращаем заголовок после других страниц.
+    document.title = HOME_TITLE;
 
     let timer: number | undefined;
 

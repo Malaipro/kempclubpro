@@ -3,8 +3,9 @@ import { Sparkles, Loader2, CheckCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { getStoredUtm } from '@/lib/utmCapture';
+import { createTrialSubmitter, reportTrialGoal } from '@/lib/trialSubmit';
 
-const SUBMIT_URL = 'https://wfjvjvbjjxcgkaolkgdq.supabase.co/functions/v1/submit-application';
+const submitTrial = createTrialSubmitter((url, init) => fetch(url, init));
 
 export const TrialTrainingCTA: React.FC = () => {
   const [open, setOpen] = useState(false);
@@ -24,39 +25,22 @@ export const TrialTrainingCTA: React.FC = () => {
     const normalized = '+' + (digits.length === 10 ? '7' + digits : digits.replace(/^8/, '7'));
 
     setSubmitting(true);
-    try {
-      const res = await fetch(SUBMIT_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          source: 'trial',
-          name: n,
-          phone: normalized,
-          utm_data: getStoredUtm() || undefined,
-          hp_field: hp,
-        }),
-      });
-      if (res.status === 429) {
-        toast.error('Слишком много попыток. Напишите нам: t.me/Dmitriy116');
-        return;
-      }
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok || !(body?.id || body?.skipped)) {
-        toast.error('Заявка не сохранилась. Напишите нам: t.me/Dmitriy116');
-        return;
-      }
-      setSuccess(true);
-      setName(''); setPhone('');
-      toast.success('Вы записаны! Свяжемся для подтверждения.');
-      try {
-        (window as unknown as { ym?: (id: number, a: string, g: string) => void })
-          .ym?.(105195673, 'reachGoal', 'kemp_trial_success');
-      } catch { /* noop */ }
-    } catch {
-      toast.error('Ошибка сети. Напишите нам: t.me/Dmitriy116');
-    } finally {
-      setSubmitting(false);
-    }
+    const outcome = await submitTrial({
+      source: 'trial',
+      name: n,
+      phone: normalized,
+      utm_data: getStoredUtm() || undefined,
+      hp_field: hp,
+    });
+    if (outcome === 'busy') return;
+    setSubmitting(false);
+    if (outcome === 'rate_limited') return toast.error('Слишком много попыток. Напишите нам: t.me/Dmitriy116');
+    if (outcome === 'network') return toast.error('Ошибка сети. Напишите нам: t.me/Dmitriy116');
+    if (outcome !== 'success') return toast.error('Заявка не сохранилась. Напишите нам: t.me/Dmitriy116');
+    setSuccess(true);
+    setName(''); setPhone('');
+    toast.success('Вы записаны! Свяжемся для подтверждения.');
+    reportTrialGoal(outcome, (window as unknown as { ym?: (id: number, a: string, g: string) => void }).ym);
   };
 
   const inputCls = 'w-full px-4 py-3 rounded-md bg-background/10 border border-white/30 text-white placeholder-white/60 focus:outline-none focus:ring-2 focus:ring-kamp-accent';

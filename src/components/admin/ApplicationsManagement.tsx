@@ -15,7 +15,26 @@ import { format } from 'date-fns';
 import { ru } from 'date-fns/locale';
 import { ApplicationFollowUp } from './ApplicationFollowUp';
 import { formatPhoneRu, isValidPhoneRu } from '@/lib/phoneFormat';
+import { describeAttribution, type AttributionSource } from '@/lib/attribution';
 
+
+const ApplicationSource: React.FC<{ submission: AttributionSource }> = ({ submission }) => {
+  const rows = describeAttribution(submission);
+  if (!rows.length) return null;
+  return (
+    <details className="mt-2 text-sm">
+      <summary className="cursor-pointer text-muted-foreground hover:text-foreground">Источник заявки</summary>
+      <dl className="mt-2 grid gap-x-3 gap-y-1 sm:grid-cols-[auto_minmax(0,1fr)]">
+        {rows.map((r) => (
+          <React.Fragment key={r.key}>
+            <dt className="text-muted-foreground">{r.label}</dt>
+            <dd className="break-all text-foreground/80">{r.value}</dd>
+          </React.Fragment>
+        ))}
+      </dl>
+    </details>
+  );
+};
 
 type Status = 'new' | 'contacted' | 'enrolled' | 'rejected';
 
@@ -32,6 +51,9 @@ interface Submission {
   referrer_user_id: string | null;
   stream_id: string | null;
   enrolled_user_id: string | null;
+  utm_data: unknown;
+  referrer: string | null;
+  landing_page: string | null;
 }
 
 interface Stream { id: string; name: string; start_date: string; is_active: boolean; }
@@ -73,7 +95,7 @@ export const ApplicationsManagement: React.FC = () => {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('contact_submissions')
-        .select('id,name,phone,social,message,status,created_at,referral_code,ref_code,referrer_user_id,stream_id,enrolled_user_id')
+        .select('id,name,phone,social,message,status,created_at,referral_code,ref_code,referrer_user_id,stream_id,enrolled_user_id,utm_data,referrer,landing_page')
         .order('created_at', { ascending: false })
         .limit(500);
       if (error) throw error;
@@ -292,6 +314,7 @@ export const ApplicationsManagement: React.FC = () => {
                           <span>· {format(new Date(s.created_at), 'd MMM yyyy, HH:mm', { locale: ru })}</span>
                         </div>
                         {s.message && <p className="text-sm mt-2 text-foreground/80 whitespace-pre-wrap">{s.message}</p>}
+                        <ApplicationSource submission={s} />
                       </div>
                       <div className="flex flex-wrap gap-2 md:justify-end">
                         {s.status !== 'contacted' && s.status !== 'enrolled' && (

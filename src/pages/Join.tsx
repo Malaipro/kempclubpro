@@ -10,6 +10,7 @@ import { CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { z } from 'zod';
+import { useRouteHead } from '@/lib/routeHead';
 
 const schema = z.object({
   name: z.string().trim().min(2, 'Минимум 2 символа').max(100, 'Максимум 100 символов'),
@@ -19,6 +20,11 @@ const schema = z.object({
 });
 
 const Join: React.FC = () => {
+  useRouteHead({
+    canonical: 'https://kempclub.pro/join',
+    robots: 'noindex, follow',
+    description: 'Оставьте заявку на вступление в закрытый мужской клуб КЭМП по приглашению резидента. Дисциплина, выносливость, братство.',
+  });
   const [params] = useSearchParams();
   const { toast } = useToast();
   const ref = params.get('ref')?.trim().toUpperCase() || '';
@@ -117,9 +123,6 @@ const Join: React.FC = () => {
     <div className="min-h-screen bg-black flex items-center justify-center px-4 py-12">
       <Helmet>
         <title>Заявка в КЭМП — вступить в закрытый мужской клуб</title>
-        <meta name="description" content="Оставьте заявку на вступление в закрытый мужской клуб КЭМП по приглашению резидента. Дисциплина, выносливость, братство." />
-        <link rel="canonical" href="https://kempclub.pro/join" />
-        <meta name="robots" content="noindex, follow" />
       </Helmet>
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
