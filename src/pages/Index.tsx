@@ -5,6 +5,7 @@ import { Layout } from '@/components/Layout';
 import { Hero } from '@/components/Hero';
 import { AboutUs } from '@/components/AboutUs';
 import { Program } from '@/components/Program';
+import { ClosedClub } from '@/components/ClosedClub';
 import { PersonalCoachingCTA } from '@/components/PersonalCoachingCTA';
 import { DevelopmentJourney } from '@/components/DevelopmentJourney';
 const AppPromo = lazy(() => import('@/components/AppPromo').then(m => ({ default: m.AppPromo })));
@@ -43,20 +44,39 @@ const Index = () => {
     viewportMeta.content = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no';
     document.head.appendChild(viewportMeta);
 
-    // Anchor #trial points at a lazily-loaded section: poll for it and scroll once mounted
-    if (window.location.hash === '#trial') {
+    let timer: number | undefined;
+
+    const scrollToAnchor = (waitForMountOnly = false) => {
+      window.clearInterval(timer);
+      const id = window.location.hash.slice(1);
+      if (!['about', 'club', 'trial', 'contact-form'].includes(id)) return;
+
+      const section = document.getElementById(id);
+      if (section) {
+        if (!waitForMountOnly) section.scrollIntoView({ block: 'start' });
+        return;
+      }
+
+      // The form sections may not exist when the browser first handles the fragment.
       let attempts = 0;
-      const timer = window.setInterval(() => {
-        const el = document.getElementById('trial');
-        if (el) {
+      timer = window.setInterval(() => {
+        const target = document.getElementById(id);
+        if (target) {
           window.clearInterval(timer);
-          el.scrollIntoView({ block: 'start' });
+          target.scrollIntoView({ block: 'start' });
         } else if (++attempts > 50) {
           window.clearInterval(timer);
         }
       }, 100);
-      return () => window.clearInterval(timer);
-    }
+    };
+
+    const onHashChange = () => scrollToAnchor(true);
+    scrollToAnchor();
+    window.addEventListener('hashchange', onHashChange);
+    return () => {
+      window.removeEventListener('hashchange', onHashChange);
+      window.clearInterval(timer);
+    };
   }, []);
 
   return (
@@ -65,6 +85,7 @@ const Index = () => {
       <AboutUs />
       <DevelopmentJourney />
       <Program />
+      <ClosedClub />
       <Suspense fallback={<SectionFallback />}>
         <TrialTrainingCTA />
         <Trainers />
