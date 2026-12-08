@@ -29,7 +29,7 @@ const programs: ProgramDirection[] = [
     description: [
       'Учимся сохранять спокойствие под давлением, работать в сложных положениях и принимать решения, когда сил недостаточно. Борьба развивает выдержку, технику и умение не сдаваться.',
     ],
-    image: 'https://imgur.com/9yxISfR.jpeg',
+    image: '/kemp-v2-assets/program/bjj.jpeg',
   },
   {
     id: 2,
@@ -45,7 +45,7 @@ const programs: ProgramDirection[] = [
     description: [
       'Функциональные тренировки, развитие силы, выносливости и общей физической подготовки. Пробежки, утренний режим и практики закаливания помогают вырабатывать устойчивые привычки и дисциплину.',
     ],
-    image: 'https://i.imgur.com/m3S48iw.jpeg',
+    image: '/kemp-v2-assets/program/ofp.jpeg',
   },
   {
     id: 4,
@@ -92,7 +92,7 @@ const programs: ProgramDirection[] = [
     description: [
       'Выходим из привычной обстановки: командные задачи, активные мероприятия, пейнтбол и испытания. Учимся взаимодействовать, брать ответственность и поддерживать товарищей в непривычных условиях.',
     ],
-    image: 'https://i.imgur.com/7yP7h13.jpeg',
+    image: '/kemp-v2-assets/program/team.jpeg',
   },
   {
     id: 9,

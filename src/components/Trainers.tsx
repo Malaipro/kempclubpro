@@ -71,7 +71,7 @@ const buildImgurCandidates = (rawUrl: string): string[] => {
 
 const getImageCandidates = (url?: string | null): string[] => {
   if (!url) return [];
-  const normalized = toHttps(absolutizeIfNeeded(url));
+  const normalized = url.startsWith('/') ? url : toHttps(url);
 
   // Imgur can be saved as https://i.imgur.com/<id> (no extension) or page URLs.
   if (normalized.includes('imgur.com')) {
@@ -134,9 +134,11 @@ export const Trainers: React.FC = () => {
       if (error) throw error;
       return data.map(trainer => ({
         ...trainer,
-        image_url: trainer.image_url === '/lovable-uploads/dmitry-andreev.jpg'
+        image_url: trainer.name.trim().toLowerCase() === 'дмитрий андреев'
           ? '/images/dmitry-andreev.jpg'
-          : trainer.image_url,
+          : trainer.name.trim().toLowerCase() === 'тагир ахмеров'
+            ? '/images/tagir-akhmerov.jpg'
+            : trainer.image_url,
         experience: trainer.experience ? trainer.experience.toString() : undefined // Handle null values
       })) as Trainer[];
     }

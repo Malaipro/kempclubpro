@@ -10,9 +10,6 @@ import {
   MessageCircle,
   Dumbbell
 } from 'lucide-react';
-import { format } from 'date-fns';
-import { ru } from 'date-fns/locale';
-import { FIXED_TARGET_DATE } from '@/components/ContactForm';
 
 interface WelcomeBannerProps {
   firstName?: string | null;
@@ -30,7 +27,6 @@ interface WelcomeBannerProps {
 
 export const WelcomeBanner: React.FC<WelcomeBannerProps> = ({ firstName, profileData }) => {
   const name = firstName || 'Боец';
-  const startDate = format(FIXED_TARGET_DATE, 'd MMMM', { locale: ru });
 
   // Profile completion checklist
   const checklistItems = [
@@ -59,7 +55,7 @@ export const WelcomeBanner: React.FC<WelcomeBannerProps> = ({ firstName, profile
                 Добро пожаловать в КЭМП, {name}! 🔥
               </h2>
               <p className="text-muted-foreground">
-                Интенсив стартует <span className="text-kamp-accent font-semibold">{startDate}</span>. 
+                Дату старта своего потока уточняй у организаторов.
                 Ниже — всё что нужно знать и подготовить до старта.
               </p>
             </div>
