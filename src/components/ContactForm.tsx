@@ -71,6 +71,24 @@ export const ContactForm: React.FC = () => {
     };
   }, []);
 
+  useEffect(() => {
+    if (window.location.hash !== '#contact-form') return;
+
+    const scroll = () => {
+      if (window.location.hash !== '#contact-form') return;
+      document.getElementById('contact-form')
+        ?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    };
+
+    const frame = requestAnimationFrame(scroll);
+    const delayed = window.setTimeout(scroll, 900);
+
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(delayed);
+    };
+  }, []);
+
   const scrollToContactForm = () => {
     document.getElementById('contact-form')?.scrollIntoView({ behavior: 'smooth' });
   };
