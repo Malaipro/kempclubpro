@@ -2,7 +2,6 @@ import React from 'react';
 import { AchievementSystem } from './AchievementSystem';
 import { DirectionProgress } from './DirectionProgress';
 import { SpecialBadges } from './SpecialBadges';
-import { AchievementStats } from './AchievementStats';
 import { BeadBracelet } from './BeadBracelet';
 export const Achievements: React.FC = () => {
   return <section id="achievements" className="kamp-section bg-black">
@@ -11,7 +10,6 @@ export const Achievements: React.FC = () => {
         
 
         {/* Achievement Stats */}
-        <AchievementStats />
 
         {/* Bead Bracelet Visualization */}
         <BeadBracelet />
