@@ -9,7 +9,6 @@ import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 import { Auth } from "./pages/Auth";
 import { Dashboard } from "./pages/Dashboard";
-import ClubResidents from "./pages/ClubResidents";
 import Join from "./pages/Join";
 import { PasswordChangeGuard } from "./components/PasswordChangeGuard";
 const ChangePassword = lazy(() => import("./pages/ChangePassword"));
@@ -55,7 +54,6 @@ const App = () => (
             <Route path="/" element={<RootRoute />} />
             <Route path="/auth" element={<Auth />} />
             <Route path="/dashboard" element={<PasswordChangeGuard><Dashboard /></PasswordChangeGuard>} />
-            <Route path="/club-residents" element={<ClubResidents />} />
             <Route path="/join" element={<Join />} />
             <Route path="/admin/*" element={<PasswordChangeGuard><Routes><Route path="view-participant/:userId" element={<AdminViewParticipant />} /><Route path="*" element={<NotFound />} /></Routes></PasswordChangeGuard>} />
             <Route path="/telegram" element={<TelegramApp />} />
