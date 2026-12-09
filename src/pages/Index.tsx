@@ -16,7 +16,6 @@ import { User } from 'lucide-react';
 // Below-the-fold sections are code-split to keep the initial bundle small
 const Trainers = lazy(() => import('@/components/Trainers').then(m => ({ default: m.Trainers })));
 const FounderInterview = lazy(() => import('@/components/FounderInterview').then(m => ({ default: m.FounderInterview })));
-const AllParticipantsProgress = lazy(() => import('@/components/AllParticipantsProgress').then(m => ({ default: m.AllParticipantsProgress })));
 const Achievements = lazy(() => import('@/components/achievements').then(m => ({ default: m.Achievements })));
 const Testimonials = lazy(() => import('@/components/Testimonials').then(m => ({ default: m.Testimonials })));
 const PhotoGallery = lazy(() => import('@/components/PhotoGallery').then(m => ({ default: m.PhotoGallery })));
@@ -78,7 +77,6 @@ const Index = () => {
         <FounderInterview />
         <PersonalCoachingCTA />
         <PhotoGallery />
-        <div id="results"><AllParticipantsProgress /></div>
         <AppPromo />
         <Testimonials />
         <Achievements />
