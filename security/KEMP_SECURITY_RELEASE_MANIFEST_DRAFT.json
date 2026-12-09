@@ -1,0 +1,53 @@
+{
+  "task": "KEMP-SECURITY-RELEASE",
+  "date": "2026-12-09",
+  "project": "KEMP",
+  "supabase_project_ref": "wfjvjvbjjxcgkaolkgdq",
+  "status": "DRAFT_NO_GO",
+  "production_approved": false,
+  "tests": {
+    "local_full_apply_rollback": "PASS",
+    "production": "NOT_TESTED",
+    "external_telegram_bot": "UNKNOWN",
+    "admin_trainer_captain_ui": "NOT_VERIFIED"
+  },
+  "files": [
+    {
+      "stage": "01_private_rating_rpc",
+      "path": "security/sql/KEMP_SECURITY_04_rating_rpc_v4_1_LOCAL_ONLY.sql",
+      "sha256": "660069700150178715360c235fa38cd3d9dfe3d9c26a1a27af2e076c661dcaf7",
+      "bytes": 2391
+    },
+    {
+      "stage": "02_restrict_rls",
+      "path": "security/sql/KEMP_SECURITY_05_RLS_LOCAL_ONLY.sql",
+      "sha256": "583c5844012f5fa4cc4b4336ac2a63c89c9675c3df989a451188d398228feb9f",
+      "bytes": 3484
+    },
+    {
+      "stage": "03_revoke_legacy_rpc",
+      "path": "security/sql/KEMP_SECURITY_06_RPC_REVOKE_DRAFT.sql",
+      "sha256": "438152ea710acb8b1d3e60f9426c0330ec14601a3133e885b5ec8335eede9031",
+      "bytes": 874
+    },
+    {
+      "stage": "rollback_01_rpc_grants",
+      "path": "security/sql/KEMP_SECURITY_06_RPC_ROLLBACK_DRAFT.sql",
+      "sha256": "cbaa2326765c9bc022f4cc3998676fe2fecfcb7c18cf7342b57526ee8e8a29c9",
+      "bytes": 607
+    },
+    {
+      "stage": "rollback_02_rls",
+      "path": "security/sql/KEMP_SECURITY_07_RLS_ROLLBACK_DRAFT.sql",
+      "sha256": "82d3c64aa45e0748483b248339f6975bc0ca899d1c82dc487e516a052acf6a10",
+      "bytes": 2799
+    }
+  ],
+  "warnings": [
+    "LOCAL_ONLY SQL cannot be deployed directly.",
+    "Standalone transaction controls require conversion.",
+    "Rollback restores previously public participant data.",
+    "Check Telegram bot dependencies before revoking RPC grants.",
+    "Do not touch unrelated mcp/index.ts modification."
+  ]
+}
