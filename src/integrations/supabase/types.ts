@@ -5368,6 +5368,14 @@ export type Database = {
       }
     }
     Functions: {
+      get_kemp_private_leaderboard: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          display_name: string
+          rank_position: number
+          total_points: number
+        }[]
+      }
       _resident_activity_start: {
         Args: Record<PropertyKey, never>
         Returns: string
