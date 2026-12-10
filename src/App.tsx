@@ -24,6 +24,8 @@ const OAuthConsent = lazy(() => import("./pages/OAuthConsent"));
 const WebApp = lazy(() => import("./pages/WebApp"));
 const AppLogin = lazy(() => import("./pages/AppLogin"));
 const AppResetPassword = lazy(() => import("./pages/AppResetPassword"));
+// КЭМП 2.0 — отдельная страница, без изменения действующего корня
+const V2Landing = lazy(() => import("./pages/V2Landing"));
 const ResidentCheckinsPreview = import.meta.env.DEV
   ? lazy(() => import('./components/web-app/ResidentCheckinsPreview')) : null;
 const ResidentGoalPreview = import.meta.env.DEV
@@ -68,6 +70,7 @@ const App = () => (
             <Route path="/app/login" element={<AppLogin />} />
             <Route path="/app/reset-password" element={<AppResetPassword />} />
             <Route path="/.lovable/oauth/consent" element={<OAuthConsent />} />
+            <Route path="/v2" element={<V2Landing />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>
