@@ -39,3 +39,11 @@ Before production:
 
 Do not change unrelated supabase/functions/mcp/index.ts.
 Do not merge or deploy as part of this package creation.
+
+## Privacy correction — 2026-12-10
+
+- Preserve leaderboard_visible and profile_private.
+- STEP 220: three local privacy assertions PASS.
+- Transaction rolled back.
+- Full corrected release acceptance remains pending.
+- Production status remains DRAFT / NO-GO.

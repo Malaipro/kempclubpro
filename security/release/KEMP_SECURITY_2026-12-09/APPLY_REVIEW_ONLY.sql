@@ -59,6 +59,8 @@ BEGIN
       p.user_id AS internal_sort_key
     FROM public.profiles AS p
     WHERE p.approved IS TRUE
+      AND COALESCE(p.leaderboard_visible, true) = true
+      AND COALESCE(p.profile_private, false) = false
       AND (
         (v_status = 'club_resident' AND p.participant_status = 'club_resident')
         OR

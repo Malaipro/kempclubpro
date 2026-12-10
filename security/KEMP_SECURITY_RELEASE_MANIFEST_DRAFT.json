@@ -6,17 +6,18 @@
   "status": "DRAFT_NO_GO",
   "production_approved": false,
   "tests": {
-    "local_full_apply_rollback": "PASS",
+    "local_full_apply_rollback": "PASS_PREVIOUS_V4_1_RECHECK_REQUIRED",
     "production": "NOT_TESTED",
     "external_telegram_bot": "UNKNOWN",
-    "admin_trainer_captain_ui": "NOT_VERIFIED"
+    "admin_trainer_captain_ui": "NOT_VERIFIED",
+    "local_privacy_delta": "PASS_STEP_220"
   },
   "files": [
     {
       "stage": "01_private_rating_rpc",
       "path": "security/sql/KEMP_SECURITY_04_rating_rpc_v4_1_LOCAL_ONLY.sql",
-      "sha256": "660069700150178715360c235fa38cd3d9dfe3d9c26a1a27af2e076c661dcaf7",
-      "bytes": 2391
+      "sha256": "25a97f2e274a7d0d19e210c277dc241ac79fff89cf09a1567e2005ff3a521b31",
+      "bytes": 2499
     },
     {
       "stage": "02_restrict_rls",
