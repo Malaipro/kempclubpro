@@ -11,6 +11,7 @@ import { TagsManagement } from './TagsManagement';
 import { BroadcastManagement } from './BroadcastManagement';
 import { JournalManagement } from './JournalManagement';
 import { ApplicationsManagement } from './ApplicationsManagement';
+import { PromoAdmin } from '@/components/promo/PromoAdmin';
 import { Inbox } from 'lucide-react';
 import { PyramidManagement } from './PyramidManagement';
 import { TelegramLeadsManagement } from './TelegramLeadsManagement';
@@ -48,6 +49,8 @@ export const AdminDashboard: React.FC = () => {
               <Inbox className="w-4 h-4" />
               <span className="whitespace-nowrap">Заявки</span>
             </TabsTrigger>
+
+            <TabsTrigger value="promo" className="px-4 py-3 text-xs">Промокампании</TabsTrigger>
 
             <TabsTrigger value="kamp" className="flex flex-col items-center gap-1 text-xs px-4 py-3 min-w-[70px] flex-shrink-0 text-gray-300 hover:text-white data-[state=active]:bg-primary data-[state=active]:text-primary-foreground transition-colors">
               <User className="w-4 h-4" />
@@ -206,6 +209,7 @@ export const AdminDashboard: React.FC = () => {
         </div>
 
         {/* Tab Content */}
+        <TabsContent value="promo"><PromoAdmin /></TabsContent>
         <TabsContent value="applications" className="mt-0">
           <ApplicationsManagement />
         </TabsContent>

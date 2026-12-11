@@ -51,6 +51,9 @@ interface Submission {
   referrer_user_id: string | null;
   stream_id: string | null;
   enrolled_user_id: string | null;
+  promo_campaign_id: string | null;
+  promo_cta: string | null;
+  promo_lead_kind: string | null;
   utm_data: unknown;
   referrer: string | null;
   landing_page: string | null;
@@ -77,6 +80,7 @@ const SOURCE_OPTIONS: { value: string; label: string }[] = [
 export const ApplicationsManagement: React.FC = () => {
   const qc = useQueryClient();
   const [statusFilter, setStatusFilter] = useState<Status | 'all'>('all');
+  const [campaignFilter, setCampaignFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [enrollFor, setEnrollFor] = useState<Submission | null>(null);
 
@@ -90,14 +94,24 @@ export const ApplicationsManagement: React.FC = () => {
     source: 'call',
   });
 
-  const { data: submissions = [], isLoading } = useQuery({
-    queryKey: ['contact_submissions'],
+  const { data: promoCampaigns = [] } = useQuery({
+    queryKey: ['promo_campaign_names'],
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error } = await supabase.from('promo_campaigns').select('id,name').order('name');
+      if (error) throw error;
+      return data || [];
+    },
+  });
+  const promoNames = useMemo(() => new Map(promoCampaigns.map(c => [c.id, c.name])), [promoCampaigns]);
+  const { data: submissions = [], isLoading } = useQuery({
+    queryKey: ['contact_submissions', campaignFilter],
+    queryFn: async () => {
+      const query = supabase
         .from('contact_submissions')
-        .select('id,name,phone,social,message,status,created_at,referral_code,ref_code,referrer_user_id,stream_id,enrolled_user_id,utm_data,referrer,landing_page')
+        .select('id,name,phone,social,message,status,created_at,referral_code,ref_code,referrer_user_id,stream_id,enrolled_user_id,utm_data,referrer,landing_page,promo_campaign_id,promo_cta,promo_lead_kind')
         .order('created_at', { ascending: false })
         .limit(500);
+      const { data, error } = await (campaignFilter === 'all' ? query : query.eq('promo_campaign_id', campaignFilter));
       if (error) throw error;
       return (data || []) as Submission[];
     },
@@ -271,6 +285,12 @@ export const ApplicationsManagement: React.FC = () => {
               <Search className="w-4 h-4 absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Имя или телефон" className="pl-8 w-full sm:w-56" />
             </div>
+            {promoCampaigns.length > 0 && <Select value={campaignFilter} onValueChange={setCampaignFilter}>
+              <SelectTrigger aria-label="Фильтр по промокампании" className="w-full sm:w-48"><SelectValue /></SelectTrigger>
+              <SelectContent><SelectItem value="all">Все кампании</SelectItem>
+                {promoCampaigns.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+              </SelectContent>
+            </Select>}
             <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as Status | 'all')}>
               <SelectTrigger className="w-full sm:w-40"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -314,6 +334,9 @@ export const ApplicationsManagement: React.FC = () => {
                           <span>· {format(new Date(s.created_at), 'd MMM yyyy, HH:mm', { locale: ru })}</span>
                         </div>
                         {s.message && <p className="text-sm mt-2 text-foreground/80 whitespace-pre-wrap">{s.message}</p>}
+                        {s.promo_campaign_id && <p className="mt-2 break-words text-sm">
+                          Промоокно · {promoNames.get(s.promo_campaign_id) ?? 'Кампания'} · {s.promo_cta === 'primary' ? 'основная' : 'дополнительная'} кнопка · {s.promo_lead_kind === 'trial_training' ? 'пробная тренировка' : 'знакомство с клубом'}
+                        </p>}
                         <ApplicationSource submission={s} />
                       </div>
                       <div className="flex flex-wrap gap-2 md:justify-end">

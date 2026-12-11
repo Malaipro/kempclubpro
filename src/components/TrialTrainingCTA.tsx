@@ -1,19 +1,28 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Sparkles, Loader2, CheckCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import type { PromoChoice } from '@/lib/promo';
 import { getStoredUtm } from '@/lib/utmCapture';
 import { createTrialSubmitter, reportTrialGoal } from '@/lib/trialSubmit';
 
 const submitTrial = createTrialSubmitter((url, init) => fetch(url, init));
 
-export const TrialTrainingCTA: React.FC = () => {
+export const TrialTrainingCTA: React.FC<{ promo?: PromoChoice; onSaved?: (promo?: PromoChoice, fresh?: boolean) => void }> = ({ promo, onSaved }) => {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [hp, setHp] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
+
+  useEffect(() => {
+    if (promo) setOpen(true);
+  }, [promo]);
+
+  useEffect(() => {
+    if (promo && open) document.querySelector<HTMLInputElement>('#trial form input')?.focus({ preventScroll: true });
+  }, [promo, open]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -31,15 +40,17 @@ export const TrialTrainingCTA: React.FC = () => {
       phone: normalized,
       utm_data: getStoredUtm() || undefined,
       hp_field: hp,
+      promo: promo?.view_id ? { view_id: promo.view_id, cta: promo.cta } : undefined,
     });
     if (outcome === 'busy') return;
     setSubmitting(false);
     if (outcome === 'rate_limited') return toast.error('Слишком много попыток. Напишите нам: t.me/Dmitriy116');
     if (outcome === 'network') return toast.error('Ошибка сети. Напишите нам: t.me/Dmitriy116');
-    if (outcome !== 'success') return toast.error('Заявка не сохранилась. Напишите нам: t.me/Dmitriy116');
+    if (outcome !== 'success' && outcome !== 'duplicate') return toast.error('Заявка не сохранилась. Напишите нам: t.me/Dmitriy116');
     setSuccess(true);
     setName(''); setPhone('');
     toast.success('Вы записаны! Свяжемся для подтверждения.');
+    onSaved?.(promo, outcome === 'success');
     reportTrialGoal(outcome, (window as unknown as { ym?: (id: number, a: string, g: string) => void }).ym);
   };
 

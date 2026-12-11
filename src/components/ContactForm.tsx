@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import { isPromoDuplicate, type PromoChoice } from '@/lib/promo';
+import React, { useEffect, useRef, useState } from 'react';
 import { AskQuestion } from './contact/AskQuestion';
 import { CourseInfo } from './contact/CourseInfo';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -23,7 +24,11 @@ const formatPhone = (raw: string) => {
   return parts.join('');
 };
 
-export const ContactForm: React.FC = () => {
+export const ContactForm: React.FC<{ promo?: PromoChoice; onSaved?: (promo?: PromoChoice, fresh?: boolean) => void }> = ({ promo, onSaved }) => {
+  const inFlight = useRef(false);
+  useEffect(() => {
+    if (promo) document.querySelector<HTMLInputElement>('#contact-form form input')?.focus({ preventScroll: true });
+  }, [promo]);
   const isMobile = useIsMobile();
   const [startDate, setStartDate] = useState<Date | null>(null);
   const [name, setName] = useState('');
@@ -95,7 +100,7 @@ export const ContactForm: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submitting) return;
+    if (inFlight.current) return;
 
     const trimmedName = name.trim();
     const digits = phone.replace(/\D/g, '');
@@ -108,6 +113,7 @@ export const ContactForm: React.FC = () => {
       return;
     }
 
+    inFlight.current = true;
     setSubmitting(true);
     try {
       // Перечитываем метки прямо перед отправкой — на случай, если пользователь
@@ -126,6 +132,7 @@ export const ContactForm: React.FC = () => {
           utm_data: attribution,
           hp_field: hpField, // honeypot
           source: 'contact',
+          promo: promo?.view_id ? { view_id: promo.view_id, cta: promo.cta } : undefined,
         }),
       });
 
@@ -150,6 +157,10 @@ export const ContactForm: React.FC = () => {
       setName(''); setPhone(''); setSocial(''); setMessage('');
       toast.success('Заявка принята. Свяжемся в ближайшее время.');
 
+      const fresh = !isPromoDuplicate(body);
+      onSaved?.(promo, fresh);
+      if (!fresh) return;
+
       // Цель Яндекс.Метрики — только после подтверждённой записи в БД
       try {
         (window as unknown as { ym?: (id: number, action: string, goal: string) => void })
@@ -159,6 +170,7 @@ export const ContactForm: React.FC = () => {
       console.error(err);
       toast.error('Ошибка сети. Проверьте соединение или напишите нам: t.me/Dmitriy116');
     } finally {
+      inFlight.current = false;
       setSubmitting(false);
     }
   };

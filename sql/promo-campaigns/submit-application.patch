@@ -1,0 +1,107 @@
+--- a/supabase/functions/submit-application/index.ts
++++ b/supabase/functions/submit-application/index.ts
+@@ -22,6 +22,7 @@
+   utm_data?: UtmData
+   source?: string // contact | trial | referral
+   hp_field?: string // honeypot — реальные пользователи это поле не видят и не заполняют
++  promo?: { view_id?: unknown; cta?: unknown }
+   website?: string // legacy honeypot (обратная совместимость)
+ }
+
+@@ -125,9 +126,10 @@
+     trial: { tag: '#пробная_тренировка', title: 'Запись на пробную тренировку' },
+     referral: { tag: '#реферал', title: 'Реферальная заявка (/join)' },
+   }
+-  const sourceKey = typeof payload.source === 'string' && SOURCES[payload.source] ? payload.source : 'contact'
++  const sourceKey = typeof payload.source === 'string' && Object.hasOwn(SOURCES, payload.source) ? payload.source : 'contact'
+   const src = SOURCES[sourceKey]
+
++  let promoLabel: string | undefined
+   const sendTelegram = async (): Promise<string | null> => {
+     try {
+       const botToken = Deno.env.get('TELEGRAM_BOT_TOKEN')
+@@ -136,6 +138,7 @@
+       const lines = [`🆕 ${src.title}`, src.tag, `Имя: ${name}`, `Телефон: ${phone}`]
+       if (social) lines.push(`Соцсеть: ${social}`)
+       if (message) lines.push(`Сообщение: ${message}`)
++      if (promoLabel) lines.push(promoLabel)
+       if (refCode) lines.push(`Реф. код: ${refCode}`)
+       const res = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+         method: 'POST',
+@@ -177,27 +180,56 @@
+     ? ['[Пробная тренировка]', message].filter(Boolean).join(' ')
+     : message
+
+-  const { data: submission, error: insertError } = await supabaseAdmin
+-    .from('contact_submissions')
+-    .insert({
+-      name,
+-      phone,
+-      social,
+-      message: dbMessage,
+-      course: sourceKey === 'trial' ? 'Пробная тренировка' : undefined,
+-      ref_code: refCode,
+-      referral_code: refCode,
+-      referrer_user_id: referrerUserId,
+-      utm_data: utmData,
+-      referrer: utmData?.referrer ?? null,
+-      landing_page: utmData?.landing_page ?? null,
+-      status: 'new',
++  const application = {
++    name,
++    phone,
++    social,
++    message: dbMessage,
++    course: sourceKey === 'trial' ? 'Пробная тренировка' : undefined,
++    ref_code: refCode,
++    referral_code: refCode,
++    referrer_user_id: referrerUserId,
++    utm_data: utmData,
++    referrer: utmData?.referrer ?? null,
++    landing_page: utmData?.landing_page ?? null,
++    status: 'new',
++  }
++
++  let submission: { id: string } | null
++  let insertError: { message: string } | null
++  if (payload.promo !== undefined) {
++    const id = payload.promo?.view_id
++    const cta = payload.promo?.cta
++    if (typeof id !== 'string' || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) ||
++        (cta !== 'primary' && cta !== 'secondary')) {
++      return new Response(JSON.stringify({ ok: false, error: 'invalid_promo' }),
++        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
++    }
++    const kind = sourceKey === 'trial' ? 'trial_training' : 'club_intro'
++    const { data, error } = await supabaseAdmin.rpc('promo_save_submission', {
++      p_view: id, p_cta: cta, p_kind: kind, p_application: application,
+     })
+-    .select('id')
+-    .single()
+-
+-  if (insertError) {
+-    console.error('Failed to insert contact submission:', insertError.message)
++    if (!error && !data?.id) {
++      return new Response(JSON.stringify({ ok: false, error: 'promo_unavailable' }),
++        { status: 409, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
++    }
++    if (data?.duplicate) {
++      return new Response(JSON.stringify({ ok: true, id: data.id, promo_duplicate: true }),
++        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
++    }
++    if (data?.campaign) {
++      promoLabel = `Промокампания: ${data.campaign} · ${kind} · ${cta === 'primary' ? 'основная кнопка' : 'дополнительная кнопка'}`
++    }
++    submission = data
++    insertError = error
++  } else {
++    const result = await supabaseAdmin.from('contact_submissions').insert(application).select('id').single()
++    submission = result.data
++    insertError = result.error
++  }
++
++  if (insertError || !submission) {
++    console.error('Failed to insert contact submission:', insertError?.message ?? 'missing id')
+     return new Response(
+       JSON.stringify({ ok: false, error: 'insert_failed' }),
+       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }

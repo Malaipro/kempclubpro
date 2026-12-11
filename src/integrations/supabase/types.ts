@@ -1,3 +1,5 @@
+import type { PromoCampaign, PromoOffer, PromoStats } from '@/lib/promo';
+
 export type Json =
   | string
   | number
@@ -1227,8 +1229,17 @@ export type Database = {
         }
         Relationships: []
       }
+      promo_campaigns: {
+        Row: PromoCampaign
+        Insert: Partial<PromoCampaign> & Pick<PromoCampaign, 'name' | 'title'>
+        Update: Partial<PromoCampaign>
+        Relationships: []
+      }
       contact_submissions: {
         Row: {
+          promo_campaign_id: string | null
+          promo_cta: string | null
+          promo_lead_kind: string | null
           course: string | null
           created_at: string
           enrolled_user_id: string | null
@@ -1253,6 +1264,9 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          promo_campaign_id?: string | null
+          promo_cta?: string | null
+          promo_lead_kind?: string | null
           course?: string | null
           created_at?: string
           enrolled_user_id?: string | null
@@ -1276,6 +1290,9 @@ export type Database = {
           utm_data?: Json | null
         }
         Update: {
+          promo_campaign_id?: string | null
+          promo_cta?: string | null
+          promo_lead_kind?: string | null
           course?: string | null
           created_at?: string
           enrolled_user_id?: string | null
@@ -5368,6 +5385,11 @@ export type Database = {
       }
     }
     Functions: {
+      promo_offer: { Args: { p_utm: Json; p_browser: string }; Returns: PromoOffer | null }
+      promo_view: { Args: { p_campaign: string; p_browser: string; p_utm: Json }; Returns: string | null }
+      promo_interaction: { Args: { p_view: string; p_event: string; p_cta?: string }; Returns: boolean }
+      promo_stats: { Args: { p_start: string; p_end: string }; Returns: PromoStats[] }
+
       get_kemp_private_leaderboard: {
         Args: Record<PropertyKey, never>
         Returns: {
