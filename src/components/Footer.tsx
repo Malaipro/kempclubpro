@@ -20,7 +20,7 @@ export const Footer: React.FC = () => {
     { id: 'about', label: 'О нас' },
     { id: 'program', label: 'Программа' },
     { id: 'trainers', label: 'Тренеры' },
-    { id: 'leaderboard', label: 'Рейтинг' },
+    { id: 'results', label: 'Результаты' },
     { id: 'contact', label: 'Контакты' }
   ];
 
