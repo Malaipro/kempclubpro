@@ -5385,8 +5385,8 @@ export type Database = {
       }
     }
     Functions: {
-      promo_offer: { Args: { p_utm: Json; p_browser: string }; Returns: PromoOffer | null }
-      promo_view: { Args: { p_campaign: string; p_browser: string; p_utm: Json }; Returns: string | null }
+      promo_offer: { Args: { p_utm: Json; p_browser: string; p_visit?: string }; Returns: PromoOffer | null }
+      promo_view: { Args: { p_campaign: string; p_browser: string; p_utm: Json; p_visit?: string }; Returns: string | null }
       promo_interaction: { Args: { p_view: string; p_event: string; p_cta?: string }; Returns: boolean }
       promo_stats: { Args: { p_start: string; p_end: string }; Returns: PromoStats[] }
 

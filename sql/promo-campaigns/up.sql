@@ -17,8 +17,10 @@ CREATE TABLE public.promo_campaigns (
   secondary_kind text CHECK (secondary_kind IN ('club_intro', 'trial_training')),
   starts_at timestamptz,
   ends_at timestamptz,
+  trigger_mode text NOT NULL DEFAULT 'either' CHECK (trigger_mode IN ('immediate','delay','scroll','either')),
   delay_seconds integer NOT NULL DEFAULT 20 CHECK (delay_seconds BETWEEN 0 AND 3600),
   scroll_percent integer NOT NULL DEFAULT 40 CHECK (scroll_percent BETWEEN 1 AND 100),
+  frequency_mode text NOT NULL DEFAULT 'interval' CHECK (frequency_mode IN ('visit','interval','campaign')),
   frequency_hours integer NOT NULL DEFAULT 24 CHECK (frequency_hours BETWEEN 1 AND 168),
   audience text NOT NULL DEFAULT 'all' CHECK (audience IN ('all', 'yandex', 'unmarked', 'utm')),
   utm_rules jsonb NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(utm_rules) = 'object' AND octet_length(utm_rules::text) <= 4096),
@@ -42,6 +44,7 @@ CREATE TABLE promo_private.views (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   campaign_id uuid NOT NULL REFERENCES public.promo_campaigns,
   browser_id uuid NOT NULL,
+  visit_id uuid,
   seen_at timestamptz NOT NULL DEFAULT now(),
   primary_kind text,
   secondary_kind text,
@@ -139,29 +142,36 @@ LANGUAGE sql STABLE SET search_path = '' AS $$
  )
 $$;
 
-CREATE FUNCTION public.promo_offer(p_utm jsonb, p_browser uuid) RETURNS jsonb
+CREATE FUNCTION public.promo_offer(p_utm jsonb, p_browser uuid, p_visit uuid DEFAULT NULL) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
  SELECT jsonb_build_object('id',c.id,'title',c.title,'eyebrow',c.eyebrow,'subtitle',c.subtitle,
    'description',c.description,'event_name',c.event_name,'event_date',c.event_date,
    'image_path',c.image_path,'image_alt',c.image_alt,'primary_label',c.primary_label,'primary_kind',c.primary_kind,
    'secondary_label',c.secondary_label,'secondary_kind',c.secondary_kind,
-   'delay_seconds',c.delay_seconds,'scroll_percent',c.scroll_percent,'ends_at',c.ends_at)
+   'trigger_mode',c.trigger_mode,'delay_seconds',c.delay_seconds,'scroll_percent',c.scroll_percent,'ends_at',c.ends_at)
  FROM public.promo_campaigns c
  WHERE promo_private.can_view() AND p_browser IS NOT NULL AND c.enabled AND c.archived_at IS NULL
    AND now() >= c.starts_at AND now() < c.ends_at
    AND octet_length(coalesce(p_utm::text,'')) <= 4096 AND promo_private.matches(c,p_utm)
-   AND NOT EXISTS (SELECT 1 FROM promo_private.views v WHERE v.campaign_id=c.id AND v.browser_id=p_browser
-                   AND (v.lead_id IS NOT NULL OR v.seen_at >= now() - make_interval(hours=>c.frequency_hours)))
+   AND (c.frequency_mode <> 'visit' OR p_visit IS NOT NULL)
+   AND NOT EXISTS (
+     SELECT 1 FROM promo_private.views v WHERE v.campaign_id=c.id AND v.browser_id=p_browser
+       AND (v.lead_id IS NOT NULL OR CASE c.frequency_mode
+         WHEN 'visit' THEN v.visit_id = p_visit
+         WHEN 'campaign' THEN true
+         ELSE v.seen_at >= now() - make_interval(hours=>c.frequency_hours)
+       END)
+   )
  ORDER BY c.priority DESC, c.starts_at, c.id LIMIT 1
 $$;
 
-CREATE FUNCTION public.promo_view(p_campaign uuid,p_browser uuid,p_utm jsonb) RETURNS uuid
+CREATE FUNCTION public.promo_view(p_campaign uuid,p_browser uuid,p_utm jsonb,p_visit uuid DEFAULT NULL) RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE c public.promo_campaigns; new_view uuid;
 BEGIN
   -- Serialize admission per campaign so caps remain effective under simultaneous calls.
   PERFORM pg_advisory_xact_lock(hashtextextended(p_campaign::text,831));
-  IF public.promo_offer(p_utm,p_browser)->>'id' IS DISTINCT FROM p_campaign::text OR p_campaign IS NULL THEN
+  IF public.promo_offer(p_utm,p_browser,p_visit)->>'id' IS DISTINCT FROM p_campaign::text OR p_campaign IS NULL THEN
     RETURN NULL;
   END IF;
   IF (SELECT count(*) FROM promo_private.views WHERE campaign_id=p_campaign AND seen_at > now()-interval '1 minute') >= 1000 THEN
@@ -171,8 +181,8 @@ BEGIN
     RETURN NULL;
   END IF;
   SELECT * INTO c FROM public.promo_campaigns WHERE id=p_campaign;
-  INSERT INTO promo_private.views(campaign_id,browser_id,primary_kind,secondary_kind)
-    VALUES(c.id,p_browser,c.primary_kind,c.secondary_kind) RETURNING id INTO new_view;
+  INSERT INTO promo_private.views(campaign_id,browser_id,visit_id,primary_kind,secondary_kind)
+    VALUES(c.id,p_browser,p_visit,c.primary_kind,c.secondary_kind) RETURNING id INTO new_view;
   RETURN new_view;
 END $$;
 
@@ -249,10 +259,10 @@ BEGIN
  ) row),'[]'::jsonb);
 END $$;
 
-REVOKE ALL ON FUNCTION public.promo_offer(jsonb,uuid), public.promo_view(uuid,uuid,jsonb),
+REVOKE ALL ON FUNCTION public.promo_offer(jsonb,uuid,uuid), public.promo_view(uuid,uuid,jsonb,uuid),
   public.promo_interaction(uuid,text,text), public.promo_save_submission(uuid,text,text,jsonb),
   public.promo_stats(timestamptz,timestamptz) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.promo_offer(jsonb,uuid), public.promo_view(uuid,uuid,jsonb),
+GRANT EXECUTE ON FUNCTION public.promo_offer(jsonb,uuid,uuid), public.promo_view(uuid,uuid,jsonb,uuid),
   public.promo_interaction(uuid,text,text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.promo_stats(timestamptz,timestamptz) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.promo_save_submission(uuid,text,text,jsonb) TO service_role;

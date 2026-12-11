@@ -29,6 +29,11 @@ export function PromoHome({ finished, onChoose }: { finished: boolean; onChoose:
     catch { /* The current page still permits only one display. */ }
     const browser = browserKey();
     if (!browser) return;
+    let visit: string | undefined;
+    try {
+      visit = sessionStorage.getItem('kemp-promo-visit') || crypto.randomUUID();
+      sessionStorage.setItem('kemp-promo-visit', visit);
+    } catch { visit = undefined; }
     const utm = getStoredUtm() || {};
     let cancelled = false;
     let submitting = false;
@@ -50,7 +55,7 @@ export function PromoHome({ finished, onChoose }: { finished: boolean; onChoose:
       }
       submitting = true;
       try {
-        const { data } = await supabase.rpc('promo_view', { p_campaign: offer.id, p_browser: browser, p_utm: utm });
+        const { data } = await supabase.rpc('promo_view', { p_campaign: offer.id, p_browser: browser, p_utm: utm, p_visit: visit });
         if (!data || cancelled || busy() || document.hidden) return;
         displayed.current = true;
         try { sessionStorage.setItem('kemp-promo-seen', '1'); } catch { /* current page only */ }
@@ -60,26 +65,37 @@ export function PromoHome({ finished, onChoose }: { finished: boolean; onChoose:
     };
     const onScroll = () => {
       const range = document.documentElement.scrollHeight - innerHeight;
-      if (!offer || range <= 0 || scrollY / range * 100 < offer.scroll_percent || reached) return;
+      if (!offer || range <= 0 || Math.ceil(scrollY) / range * 100 < offer.scroll_percent || reached) return;
       reached = true;
       void show();
     };
     const load = async () => {
       try {
-        const { data, error } = await supabase.rpc('promo_offer', { p_utm: utm, p_browser: browser });
+        const { data, error } = await supabase.rpc('promo_offer', { p_utm: utm, p_browser: browser, p_visit: visit });
         if (cancelled || error) return;
         if (!data) {
           refresh = window.setTimeout(() => void load(), 60_000);
           return;
         }
         offer = data;
-        delay = window.setTimeout(() => {
-          if (reached) return;
+        const trigger = data.trigger_mode ?? 'either';
+        if (trigger === 'immediate') {
           reached = true;
           void show();
-        }, Math.max(0, data.delay_seconds * 1000 - (Date.now() - mountedAt)));
-        window.addEventListener('scroll', onScroll, { passive: true });
-        onScroll();
+          return;
+        }
+        if (trigger !== 'scroll') {
+          delay = window.setTimeout(() => {
+            if (reached) return;
+            reached = true;
+            void show();
+          }, Math.max(0, data.delay_seconds * 1000 - (Date.now() - mountedAt)));
+        }
+        if (trigger !== 'delay') {
+          window.addEventListener('scroll', onScroll, { passive: true });
+          onScroll();
+          onScroll();
+        }
       } catch { /* Configuration is optional. */ }
     };
     void load();

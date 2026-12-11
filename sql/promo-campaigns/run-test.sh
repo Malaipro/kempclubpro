@@ -6,7 +6,7 @@ trap 'pg_ctl -D "$fixture/data" -m immediate stop >/dev/null 2>&1 || true' EXIT
 initdb -D "$fixture/data" --auth=trust --no-locale -E UTF8 >/dev/null
 mkdir "$fixture/socket"
 pg_ctl -D "$fixture/data" -l "$fixture/postgres.log" -o "-c listen_addresses='' -c unix_socket_directories=$fixture/socket" -w start >/dev/null
-psql -X -v ON_ERROR_STOP=1 -h "$fixture/socket" -d postgres -f test-fixture.sql -f up.sql -f test.sql
+psql -X -v ON_ERROR_STOP=1 -h "$fixture/socket" -d postgres -f test-fixture.sql -f up.sql -f test.sql -f test-schedule.sql
 
 # Two independent connections submit the same view while holding a row lock.
 db=(psql -X -A -q -t -v ON_ERROR_STOP=1 -h "$fixture/socket" -d postgres)
