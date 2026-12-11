@@ -6,7 +6,7 @@
   "status": "DRAFT_NO_GO",
   "production_approved": false,
   "tests": {
-    "local_full_apply_rollback": "PASS_PREVIOUS_V4_1_RECHECK_REQUIRED",
+    "local_full_apply_rollback": "PASS_STEP_225_SYNTHETIC_ROLLBACK",
     "production": "NOT_TESTED",
     "external_telegram_bot": "UNKNOWN",
     "admin_trainer_captain_ui": "NOT_VERIFIED",
