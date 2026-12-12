@@ -33,7 +33,6 @@ CREATE TABLE public.promo_campaigns (
   CHECK (starts_at IS NULL OR ends_at IS NULL OR starts_at < ends_at),
   CHECK (primary_kind IS NULL OR length(btrim(primary_label)) > 0),
   CHECK (secondary_kind IS NULL OR length(btrim(secondary_label)) > 0),
-  CHECK (image_path IS NULL OR length(btrim(image_alt)) > 0),
   CHECK (NOT enabled OR (archived_at IS NULL AND starts_at IS NOT NULL AND ends_at IS NOT NULL
                           AND (primary_kind IS NOT NULL OR secondary_kind IS NOT NULL)))
 );

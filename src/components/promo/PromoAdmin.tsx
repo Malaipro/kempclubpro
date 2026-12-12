@@ -17,9 +17,9 @@ const empty: Draft = {
   trigger_mode: 'either', frequency_mode: 'interval', starts_at: null, ends_at: null, delay_seconds: 20, scroll_percent: 40, frequency_hours: 24,
   priority: 0, audience: 'all', utm_rules: {}, yclid_rule: null, enabled: false,
 };
-const limits = { name: 120, eyebrow: 100, title: 160, subtitle: 160, event_name: 120, image_alt: 240 } as const;
+const limits = { name: 120, eyebrow: 100, title: 160, subtitle: 160, event_name: 120 } as const;
 const textFields = { name: 'Внутреннее название', eyebrow: 'Надпись над изображением', title: 'Заголовок',
-  subtitle: 'Акцентный подзаголовок', event_name: 'Название события', image_alt: 'Описание изображения (alt)' } as const;
+  subtitle: 'Акцентный подзаголовок', event_name: 'Название события' } as const;
 const extensions = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' } as const;
 
 function state(c: PromoCampaign) {
@@ -37,7 +37,7 @@ function dateText(date: string | null) {
 
 function Thumbnail({ campaign }: { campaign: PromoCampaign }) {
   const photo = usePromoImage(campaign.image_path);
-  return photo ? <img src={photo} alt={campaign.image_alt} className="h-14 w-24 rounded object-cover" /> : null;
+  return photo ? <img src={photo} alt={campaign.image_alt.trim()} className="h-14 w-24 rounded object-cover" /> : null;
 }
 
 function percent(a: number, b: number) {
@@ -73,7 +73,6 @@ function Editor({ draft, change, imageFile, setImage, save, busy, analytics }: {
         {(Object.keys(textFields) as Array<keyof typeof textFields>).map(key => <label key={key} className={promoFieldClass}>
           <span>{textFields[key]}</span>
           <Input className="text-foreground" value={draft[key]} maxLength={limits[key]} onChange={e => change({ [key]: e.target.value })} />
-          {key === 'image_alt' && <span className={promoHintClass}>Описание для пользователей экранных дикторов. Заполните, если добавляете фото.</span>}
         </label>)}
         <label className={promoFieldClass}>
           <span>Дата старта события</span>
@@ -88,7 +87,8 @@ function Editor({ draft, change, imageFile, setImage, save, busy, analytics }: {
         {(imageFile || draft.image_path) && <Button type="button" variant="outline" className="justify-self-start"
           onClick={() => { setImage(null); change({ image_path: null }); }}>Убрать изображение</Button>}
         <label className={promoFieldClass + ' sm:col-span-2'}>
-          <span>Описание</span>
+          <span>Основной текст предложения</span>
+          <span className={promoHintClass}>Отображается под заголовком и акцентным подзаголовком</span>
           <textarea className={promoSelectClass + ' min-h-24'} maxLength={1400}
             value={draft.description} onChange={e => change({ description: e.target.value })} />
         </label>
@@ -107,6 +107,15 @@ function Editor({ draft, change, imageFile, setImage, save, busy, analytics }: {
             <Input className="text-foreground" value={draft[`${cta}_label`]} maxLength={80} onChange={e => change({ [`${cta}_label`]: e.target.value })} />
           </label>}
         </fieldset>)}
+        <details className="rounded-md border border-border p-3 sm:col-span-2">
+          <summary className="cursor-pointer text-sm font-semibold">Дополнительные настройки</summary>
+          <label className={promoFieldClass + ' mt-3'}>
+            <span>Описание изображения (alt)</span>
+            <Input className="text-foreground" value={draft.image_alt} maxLength={240}
+              onChange={e => change({ image_alt: e.target.value })} />
+            <span className={promoHintClass}>Укажите, если изображение добавляет смысл. Для декоративного фото оставьте поле пустым.</span>
+          </label>
+        </details>
       </TabsContent>
       <TabsContent value="schedule" className="pt-2"><PromoScheduleFields draft={draft} change={change} /></TabsContent>
       <TabsContent value="audience" className="space-y-4 pt-2">
@@ -205,12 +214,11 @@ export function PromoAdmin() {
     if (!draft || busy) return;
     setBusy(true);
     try {
-      const input = { ...draft };
+      const input = { ...draft, image_alt: draft.image_alt.trim() };
       if (!input.name.trim() || !input.title.trim()) throw new Error('На вкладке «Оформление» укажите внутреннее название и заголовок');
       if ((input.primary_kind && !input.primary_label.trim()) || (input.secondary_kind && !input.secondary_label.trim())) {
         throw new Error('На вкладке «Оформление» укажите текст включённых кнопок');
       }
-      if ((file || input.image_path) && !input.image_alt.trim()) throw new Error('На вкладке «Оформление» введите описание изображения');
       if (file) {
         const extension = extensions[file.type as keyof typeof extensions];
         if (!extension || !file.size || file.size > 3*1024*1024) throw new Error('Выберите JPEG, PNG или WebP размером до 3 МиБ');
@@ -291,7 +299,7 @@ export function PromoAdmin() {
         <div className="flex gap-2"><Button type="button" variant={mobile ? 'default' : 'outline'} onClick={() => setMobile(true)}>Мобильный</Button>
           <Button type="button" variant={mobile ? 'outline' : 'default'} onClick={() => setMobile(false)}>Десктоп</Button></div>
         <div className={mobile ? 'mx-auto w-full max-w-[390px]' : 'w-full'}>
-          <PromoCard offer={{ ...preview,id: 'preview' }} headingId="promo-editor-preview" imageOverride={preview === draft ? fileUrl : undefined} />
+          <PromoCard offer={{ ...preview,id: 'preview' }} headingId="promo-editor-preview" mobilePreview={mobile} imageOverride={preview === draft ? fileUrl : undefined} />
         </div>
       </DialogContent>}
     </Dialog>

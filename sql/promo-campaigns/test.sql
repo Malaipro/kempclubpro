@@ -2,7 +2,7 @@ BEGIN;
 
 SELECT id AS draft FROM public.promo_campaigns WHERE name='Новогодний набор 2027' \gset
 INSERT INTO storage.objects VALUES ('kemp-promo','00000000-0000-4000-8000-000000000009.jpg');
-UPDATE public.promo_campaigns SET image_path='00000000-0000-4000-8000-000000000009.jpg',image_alt='Фото'
+UPDATE public.promo_campaigns SET image_path='00000000-0000-4000-8000-000000000009.jpg'
  WHERE id=:'draft';
 SET LOCAL ROLE anon;
 SELECT 1/(public.promo_offer('{}','00000000-0000-4000-8000-000000000003') IS NULL)::int;
@@ -50,6 +50,8 @@ SELECT set_config('request.jwt.claim.sub','',true);
 SET LOCAL ROLE anon;
 SELECT 1/(public.promo_offer('{"utm_source":"fixture"}','00000000-0000-4000-8000-000000000003') IS NULL)::int;
 SELECT 1/(public.promo_offer('{"utm_source":"fixture","yclid":"original"}','00000000-0000-4000-8000-000000000003')->>'id'=:'draft')::int;
+SELECT 1/(public.promo_offer('{"utm_source":"fixture","yclid":"original"}',
+ '00000000-0000-4000-8000-000000000003')->>'image_alt'='')::int;
 SELECT 1/(count(*)=1)::int FROM storage.objects;
 SELECT public.promo_view(:'draft','00000000-0000-4000-8000-000000000003','{"utm_source":"fixture","yclid":"original"}') AS view_id \gset
 SELECT 1/(public.promo_view(:'draft','00000000-0000-4000-8000-000000000003','{"utm_source":"fixture","yclid":"original"}') IS NULL)::int;
