@@ -64,7 +64,7 @@ SELECT 1/(public.promo_save_submission(:'view_id','primary','trial_training','{}
 SELECT public.promo_save_submission(:'view_id','primary','club_intro','{"name":"Test","phone":"79990000001","utm_data":{"utm_source":"fixture","yclid":"original"}}')->>'id' AS lead_id \gset
 SELECT 1/((public.promo_save_submission(:'view_id','primary','club_intro','{}')->>'id')=:'lead_id')::int;
 RESET ROLE;
-SELECT 1/(count(*)=1 AND min(utm_data->>'yclid')='original')::int FROM public.contact_submissions WHERE promo_campaign_id=:'draft';
+SELECT 1/(count(*)=1 AND min(utm_data->>'yclid')='original' AND min(phone)='+79990000001')::int FROM public.contact_submissions WHERE promo_campaign_id=:'draft';
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);

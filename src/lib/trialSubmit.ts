@@ -6,7 +6,7 @@ export const TRIAL_SUBMIT_URL = 'https://wfjvjvbjjxcgkaolkgdq.supabase.co/functi
 export const TRIAL_GOAL = 'kemp_trial_success';
 export const METRIKA_ID = 105195673;
 
-export type TrialOutcome = 'success' | 'duplicate' | 'rate_limited' | 'failed' | 'network' | 'busy';
+export type TrialOutcome = 'success' | 'duplicate' | 'rate_limited' | 'invalid_phone' | 'failed' | 'network' | 'busy';
 
 export interface TrialPayload {
   source: 'trial';
@@ -39,6 +39,7 @@ export const createTrialSubmitter = (fetchImpl: FetchLike) => {
       });
       if (res.status === 429) return 'rate_limited';
       const body = await res.json().catch(() => ({}));
+      if (!res.ok && body?.error === 'invalid_phone') return 'invalid_phone';
       if (!isSavedApplication(res.ok, body)) return 'failed';
       return isPromoDuplicate(body) ? 'duplicate' : 'success';
     } catch {

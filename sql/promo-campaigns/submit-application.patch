@@ -1,6 +1,21 @@
 --- a/supabase/functions/submit-application/index.ts
 +++ b/supabase/functions/submit-application/index.ts
-@@ -22,6 +22,7 @@
+@@ -1,5 +1,6 @@
+ import { serve } from "https://deno.land/std@0.208.0/http/server.ts"
+ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
++import { normalizeApplicationPhone } from "../_shared/applicationPhone.ts"
+ import { corsHeaders } from "../_shared/cors.ts"
+
+ interface UtmData {
+@@ -15,13 +16,14 @@
+
+ interface ApplicationPayload {
+   name?: string
+-  phone?: string
++  phone?: unknown
+   social?: string
+   message?: string
+   ref_code?: string
    utm_data?: UtmData
    source?: string // contact | trial | referral
    hp_field?: string // honeypot — реальные пользователи это поле не видят и не заполняют
@@ -8,7 +23,43 @@
    website?: string // legacy honeypot (обратная совместимость)
  }
 
-@@ -125,9 +126,10 @@
+@@ -64,8 +66,8 @@
+
+   // Honeypot: боты обычно заполняют все поля формы, включая скрытые.
+   // Отвечаем как при успехе, но ничего не сохраняем и не уведомляем.
+-  const honeypot = (payload.hp_field ?? payload.website ?? '').trim()
+-  if (honeypot) {
++  const honeypot = payload?.hp_field ?? payload?.website
++  if (typeof honeypot === 'string' && honeypot.trim()) {
+     // Логируем только факт срабатывания, без персональных данных
+     console.warn('honeypot_triggered')
+     return new Response(
+@@ -74,14 +76,21 @@
+     )
+   }
+
+-  const name = payload.name?.trim()
+-  const phone = payload.phone?.trim()
++  const phone = normalizeApplicationPhone(payload?.phone)
++  if (!phone) {
++    return new Response(
++      JSON.stringify({ ok: false, error: 'invalid_phone' }),
++      { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
++    )
++  }
++
++  const name = typeof payload.name === 'string' ? payload.name.trim() : ''
+   const social = payload.social?.trim() || null
+   const message = payload.message?.trim() || null
+   const refCode = payload.ref_code?.trim() || null
+   const utmData = sanitizeUtm(payload.utm_data)
+
+-  if (!name || !phone) {
++  if (!name) {
+     return new Response(
+       JSON.stringify({ ok: false, error: 'name_and_phone_required' }),
+       { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+@@ -125,9 +134,10 @@
      trial: { tag: '#пробная_тренировка', title: 'Запись на пробную тренировку' },
      referral: { tag: '#реферал', title: 'Реферальная заявка (/join)' },
    }
@@ -20,7 +71,7 @@
    const sendTelegram = async (): Promise<string | null> => {
      try {
        const botToken = Deno.env.get('TELEGRAM_BOT_TOKEN')
-@@ -136,6 +138,7 @@
+@@ -136,6 +146,7 @@
        const lines = [`🆕 ${src.title}`, src.tag, `Имя: ${name}`, `Телефон: ${phone}`]
        if (social) lines.push(`Соцсеть: ${social}`)
        if (message) lines.push(`Сообщение: ${message}`)
@@ -28,7 +79,7 @@
        if (refCode) lines.push(`Реф. код: ${refCode}`)
        const res = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
          method: 'POST',
-@@ -177,27 +180,56 @@
+@@ -177,27 +188,56 @@
      ? ['[Пробная тренировка]', message].filter(Boolean).join(' ')
      : message
 
@@ -78,9 +129,6 @@
      })
 -    .select('id')
 -    .single()
--
--  if (insertError) {
--    console.error('Failed to insert contact submission:', insertError.message)
 +    if (!error && !data?.id) {
 +      return new Response(JSON.stringify({ ok: false, error: 'promo_unavailable' }),
 +        { status: 409, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
@@ -99,7 +147,9 @@
 +    submission = result.data
 +    insertError = result.error
 +  }
-+
+
+-  if (insertError) {
+-    console.error('Failed to insert contact submission:', insertError.message)
 +  if (insertError || !submission) {
 +    console.error('Failed to insert contact submission:', insertError?.message ?? 'missing id')
      return new Response(

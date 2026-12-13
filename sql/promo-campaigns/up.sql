@@ -39,6 +39,43 @@ CREATE TABLE public.promo_campaigns (
 
 CREATE SCHEMA promo_private;
 REVOKE ALL ON SCHEMA promo_private FROM PUBLIC;
+
+-- Normalize before existing INSERT policies check the row. This also works with Edge v48.
+CREATE FUNCTION promo_private.normalize_contact_phone() RETURNS trigger
+LANGUAGE plpgsql SET search_path = '' AS $$
+DECLARE
+  compact text;
+  digits text;
+  explicit_country_code boolean;
+BEGIN
+  IF TG_OP = 'UPDATE' AND NEW.phone IS NOT DISTINCT FROM OLD.phone THEN
+    RETURN NEW;
+  END IF;
+
+  -- Keep the accepted separators and rules in sync with applicationPhone.ts.
+  compact := translate(NEW.phone, E' \t\r\n\f\013()-' || chr(160) || chr(8239), '');
+  explicit_country_code := left(compact, 1) = '+';
+  digits := CASE WHEN explicit_country_code THEN substr(compact, 2) ELSE compact END;
+
+  IF digits ~ '^[0-9]+$' THEN
+    IF length(digits) = 10 AND NOT explicit_country_code THEN
+      NEW.phone := '+7' || digits;
+      RETURN NEW;
+    END IF;
+    IF length(digits) = 11 AND (
+      left(digits, 1) = '7' OR (NOT explicit_country_code AND left(digits, 1) = '8')
+    ) THEN
+      NEW.phone := '+7' || substr(digits, 2);
+      RETURN NEW;
+    END IF;
+  END IF;
+
+  RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'invalid_phone';
+END $$;
+
+CREATE TRIGGER promo_normalize_contact_phone
+BEFORE INSERT OR UPDATE OF phone ON public.contact_submissions
+FOR EACH ROW EXECUTE FUNCTION promo_private.normalize_contact_phone();
 CREATE TABLE promo_private.views (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   campaign_id uuid NOT NULL REFERENCES public.promo_campaigns,

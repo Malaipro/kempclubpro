@@ -10,11 +10,17 @@ import { CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { z } from 'zod';
+import { APPLICATION_PHONE_ERROR, normalizeApplicationPhone } from '../../supabase/functions/_shared/applicationPhone';
 import { useRouteHead } from '@/lib/routeHead';
 
 const schema = z.object({
   name: z.string().trim().min(2, 'Минимум 2 символа').max(100, 'Максимум 100 символов'),
-  phone: z.string().trim().min(5, 'Введите телефон').max(30, 'Слишком длинный'),
+  phone: z.string().transform((value, ctx) => {
+    const phone = normalizeApplicationPhone(value);
+    if (phone) return phone;
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: APPLICATION_PHONE_ERROR });
+    return z.NEVER;
+  }),
   telegram: z.string().trim().max(100).optional().or(z.literal('')),
   comment: z.string().trim().max(1000).optional().or(z.literal('')),
 });

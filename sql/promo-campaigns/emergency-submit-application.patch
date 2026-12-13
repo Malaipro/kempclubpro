@@ -1,0 +1,159 @@
+--- a/supabase/functions/submit-application/index.ts
++++ b/supabase/functions/submit-application/index.ts
+@@ -1,5 +1,6 @@
+ import { serve } from "https://deno.land/std@0.208.0/http/server.ts"
+ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
++import { normalizeApplicationPhone } from "../_shared/applicationPhone.ts"
+ import { corsHeaders } from "../_shared/cors.ts"
+
+ interface UtmData {
+@@ -15,13 +16,14 @@
+
+ interface ApplicationPayload {
+   name?: string
+-  phone?: string
++  phone?: unknown
+   social?: string
+   message?: string
+   ref_code?: string
+   utm_data?: UtmData
+   source?: string // contact | trial | referral
+   hp_field?: string // honeypot — реальные пользователи это поле не видят и не заполняют
++  promo?: unknown
+   website?: string // legacy honeypot (обратная совместимость)
+ }
+
+@@ -64,8 +66,8 @@
+
+   // Honeypot: боты обычно заполняют все поля формы, включая скрытые.
+   // Отвечаем как при успехе, но ничего не сохраняем и не уведомляем.
+-  const honeypot = (payload.hp_field ?? payload.website ?? '').trim()
+-  if (honeypot) {
++  const honeypot = payload?.hp_field ?? payload?.website
++  if (typeof honeypot === 'string' && honeypot.trim()) {
+     // Логируем только факт срабатывания, без персональных данных
+     console.warn('honeypot_triggered')
+     return new Response(
+@@ -74,14 +76,21 @@
+     )
+   }
+
+-  const name = payload.name?.trim()
+-  const phone = payload.phone?.trim()
++  const phone = normalizeApplicationPhone(payload?.phone)
++  if (!phone) {
++    return new Response(
++      JSON.stringify({ ok: false, error: 'invalid_phone' }),
++      { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
++    )
++  }
++
++  const name = typeof payload.name === 'string' ? payload.name.trim() : ''
+   const social = payload.social?.trim() || null
+   const message = payload.message?.trim() || null
+   const refCode = payload.ref_code?.trim() || null
+   const utmData = sanitizeUtm(payload.utm_data)
+
+-  if (!name || !phone) {
++  if (!name) {
+     return new Response(
+       JSON.stringify({ ok: false, error: 'name_and_phone_required' }),
+       { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+@@ -128,6 +137,22 @@
+   const sourceKey = typeof payload.source === 'string' && SOURCES[payload.source] ? payload.source : 'contact'
+   const src = SOURCES[sourceKey]
+
++  const json = (body: object, status = 200) => new Response(JSON.stringify(body),
++    { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
++  let promo: { view_id: string; cta: 'primary' | 'secondary' } | undefined
++  if (payload.promo !== undefined) {
++    const supplied = payload.promo as { view_id?: unknown; cta?: unknown } | null
++    if (
++      (payload.source !== 'contact' && payload.source !== 'trial') ||
++      typeof supplied?.view_id !== 'string' ||
++      !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(supplied.view_id) ||
++      (supplied.cta !== 'primary' && supplied.cta !== 'secondary')
++    ) return json({ ok: false, error: 'invalid_promo' }, 400)
++    promo = { view_id: supplied.view_id, cta: supplied.cta }
++  }
++
++  let promoLabel: string | undefined
++
+   const sendTelegram = async (): Promise<string | null> => {
+     try {
+       const botToken = Deno.env.get('TELEGRAM_BOT_TOKEN')
+@@ -136,6 +161,7 @@
+       const lines = [`🆕 ${src.title}`, src.tag, `Имя: ${name}`, `Телефон: ${phone}`]
+       if (social) lines.push(`Соцсеть: ${social}`)
+       if (message) lines.push(`Сообщение: ${message}`)
++      if (promoLabel) lines.push(promoLabel)
+       if (refCode) lines.push(`Реф. код: ${refCode}`)
+       const res = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+         method: 'POST',
+@@ -177,27 +203,47 @@
+     ? ['[Пробная тренировка]', message].filter(Boolean).join(' ')
+     : message
+
+-  const { data: submission, error: insertError } = await supabaseAdmin
+-    .from('contact_submissions')
+-    .insert({
+-      name,
+-      phone,
+-      social,
+-      message: dbMessage,
+-      course: sourceKey === 'trial' ? 'Пробная тренировка' : undefined,
+-      ref_code: refCode,
+-      referral_code: refCode,
+-      referrer_user_id: referrerUserId,
+-      utm_data: utmData,
+-      referrer: utmData?.referrer ?? null,
+-      landing_page: utmData?.landing_page ?? null,
+-      status: 'new',
++  const application = {
++    name,
++    phone,
++    social,
++    message: dbMessage,
++    course: sourceKey === 'trial' ? 'Пробная тренировка' : undefined,
++    ref_code: refCode,
++    referral_code: refCode,
++    referrer_user_id: referrerUserId,
++    utm_data: utmData,
++    referrer: utmData?.referrer ?? null,
++    landing_page: utmData?.landing_page ?? null,
++    status: 'new',
++  }
++
++  let submission: { id: string } | null
++  let insertError: { message: string } | null
++  if (promo !== undefined) {
++    const kind = sourceKey === 'trial' ? 'trial_training' : 'club_intro'
++    const { data, error } = await supabaseAdmin.rpc('promo_save_submission', {
++      p_view: promo.view_id, p_cta: promo.cta, p_kind: kind, p_application: application,
+     })
+-    .select('id')
+-    .single()
++    if (error) {
++      console.error('Promo rollback RPC failed:', error.message)
++      return json({ ok: false, error: 'promo_temporarily_unavailable' }, 503)
++    }
++    if (typeof data?.id !== 'string') return json({ ok: false, error: 'promo_unavailable' }, 409)
++    if (data.duplicate) return json({ ok: true, id: data.id, promo_duplicate: true })
++    if (data.campaign) {
++      promoLabel = `Промокампания: ${data.campaign} · ${kind} · ${promo.cta === 'primary' ? 'основная кнопка' : 'дополнительная кнопка'}`
++    }
++    submission = data
++    insertError = null
++  } else {
++    const result = await supabaseAdmin.from('contact_submissions').insert(application).select('id').single()
++    submission = result.data
++    insertError = result.error
++  }
+
+-  if (insertError) {
+-    console.error('Failed to insert contact submission:', insertError.message)
++  if (insertError || !submission) {
++    console.error('Failed to insert contact submission:', insertError?.message ?? 'missing id')
+     return new Response(
+       JSON.stringify({ ok: false, error: 'insert_failed' }),
+       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
