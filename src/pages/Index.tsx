@@ -1,6 +1,8 @@
 
-import React, { useEffect, Suspense, lazy } from 'react';
+import React, { useEffect, useState, Suspense, lazy } from 'react';
 import { Link } from 'react-router-dom';
+import { promoGoal, type PromoChoice } from '@/lib/promo';
+import { PromoHome } from '@/components/promo/PromoHome';
 import { Layout } from '@/components/Layout';
 import { HOME_TITLE } from '@/lib/homeSeo';
 import { Hero } from '@/components/Hero';
@@ -25,6 +27,25 @@ const TrialTrainingCTA = lazy(() => import('@/components/TrialTrainingCTA').then
 const SectionFallback = () => <div className="min-h-[200px]" aria-hidden="true" />;
 
 const Index = () => {
+  const [promo, setPromo] = useState<PromoChoice>();
+  const [applicationSaved, setApplicationSaved] = useState(() => {
+    try { return sessionStorage.getItem('kemp-application-saved') === '1'; }
+    catch { return false; }
+  });
+
+  const openPromoForm = (choice: PromoChoice) => {
+    setPromo(choice);
+    const anchor = choice.kind === 'trial_training' ? 'trial' : 'contact-form';
+    if (location.hash === '#' + anchor) document.getElementById(anchor)?.scrollIntoView({ block: 'start' });
+    else location.hash = anchor;
+  };
+
+  const onApplicationSaved = (choice?: PromoChoice, fresh = true) => {
+    setApplicationSaved(true);
+    try { sessionStorage.setItem('kemp-application-saved', '1'); } catch { /* current render still suppresses promo */ }
+    if (choice?.view_id && fresh) promoGoal('promo_lead_success');
+  };
+
   useEffect(() => {
     // Метаданные главной задаёт index.html; здесь только возвращаем заголовок после других страниц.
     document.title = HOME_TITLE;
@@ -67,12 +88,13 @@ const Index = () => {
   return (
     <Layout>
       <Hero />
+      <PromoHome finished={applicationSaved} onChoose={openPromoForm} />
       <AboutUs />
       <DevelopmentJourney />
       <Program />
       <ClosedClub />
       <Suspense fallback={<SectionFallback />}>
-        <TrialTrainingCTA />
+        <TrialTrainingCTA promo={promo?.kind === 'trial_training' ? promo : undefined} onSaved={onApplicationSaved} />
         <Trainers />
         <FounderInterview />
         <PersonalCoachingCTA />
@@ -80,7 +102,7 @@ const Index = () => {
         <AppPromo />
         <Testimonials />
         <Achievements />
-        <ContactForm />
+        <ContactForm promo={promo?.kind === 'club_intro' ? promo : undefined} onSaved={onApplicationSaved} />
       </Suspense>
       
       {/* Fixed Personal Cabinet Button */}

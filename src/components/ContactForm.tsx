@@ -1,4 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import { normalizeApplicationPhone } from '../../supabase/functions/_shared/applicationPhone';
+import { ApplicationPhoneError } from './contact/ApplicationPhoneError';
+import { isPromoDuplicate, type PromoChoice } from '@/lib/promo';
+import React, { useEffect, useRef, useState } from 'react';
 import { AskQuestion } from './contact/AskQuestion';
 import { CourseInfo } from './contact/CourseInfo';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -10,24 +13,16 @@ import { Loader2, Send, CheckCircle2 } from 'lucide-react';
 
 const SUBMIT_URL = 'https://wfjvjvbjjxcgkaolkgdq.supabase.co/functions/v1/submit-application';
 
-const formatPhone = (raw: string) => {
-  const digits = raw.replace(/\D/g, '').slice(0, 11);
-  if (!digits) return '';
-  const d = digits.startsWith('8') ? '7' + digits.slice(1) : digits.startsWith('7') ? digits : '7' + digits;
-  const p = d.padEnd(11, '_').slice(0, 11);
-  const parts = ['+7'];
-  if (p[1] !== '_') parts.push(' (' + p.slice(1, 4).replace(/_/g, ''));
-  if (p[4] !== '_') parts.push(') ' + p.slice(4, 7).replace(/_/g, ''));
-  if (p[7] !== '_') parts.push('-' + p.slice(7, 9).replace(/_/g, ''));
-  if (p[9] !== '_') parts.push('-' + p.slice(9, 11).replace(/_/g, ''));
-  return parts.join('');
-};
-
-export const ContactForm: React.FC = () => {
+export const ContactForm: React.FC<{ promo?: PromoChoice; onSaved?: (promo?: PromoChoice, fresh?: boolean) => void }> = ({ promo, onSaved }) => {
+  const inFlight = useRef(false);
+  useEffect(() => {
+    if (promo) document.querySelector<HTMLInputElement>('#contact-form form input')?.focus({ preventScroll: true });
+  }, [promo]);
   const isMobile = useIsMobile();
   const [startDate, setStartDate] = useState<Date | null>(null);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  const [phoneInvalid, setPhoneInvalid] = useState(false);
   const [social, setSocial] = useState('');
   const [message, setMessage] = useState('');
   const [hpField, setHpField] = useState(''); // honeypot
@@ -95,19 +90,20 @@ export const ContactForm: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submitting) return;
+    if (inFlight.current) return;
 
     const trimmedName = name.trim();
-    const digits = phone.replace(/\D/g, '');
+    const normalizedPhone = normalizeApplicationPhone(phone);
     if (trimmedName.length < 2) {
       toast.error('Введите имя');
       return;
     }
-    if (digits.length < 11) {
-      toast.error('Введите корректный телефон');
+    if (!normalizedPhone) {
+      setPhoneInvalid(true);
       return;
     }
 
+    inFlight.current = true;
     setSubmitting(true);
     try {
       // Перечитываем метки прямо перед отправкой — на случай, если пользователь
@@ -119,13 +115,14 @@ export const ContactForm: React.FC = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: trimmedName,
-          phone: '+' + digits,
+          phone: normalizedPhone,
           social: social.trim() || undefined,
           message: message.trim() || undefined,
           ref_code: refCode || undefined,
           utm_data: attribution,
           hp_field: hpField, // honeypot
           source: 'contact',
+          promo: promo?.view_id ? { view_id: promo.view_id, cta: promo.cta } : undefined,
         }),
       });
 
@@ -138,6 +135,10 @@ export const ContactForm: React.FC = () => {
 
       // Успех только при res.ok && наличии id созданной заявки
       if (!res.ok || !body?.id) {
+        if (body?.error === 'invalid_phone') {
+          setPhoneInvalid(true);
+          return;
+        }
         toast.error(
           body?.error === 'name_and_phone_required'
             ? 'Заполните имя и телефон'
@@ -150,6 +151,10 @@ export const ContactForm: React.FC = () => {
       setName(''); setPhone(''); setSocial(''); setMessage('');
       toast.success('Заявка принята. Свяжемся в ближайшее время.');
 
+      const fresh = !isPromoDuplicate(body);
+      onSaved?.(promo, fresh);
+      if (!fresh) return;
+
       // Цель Яндекс.Метрики — только после подтверждённой записи в БД
       try {
         (window as unknown as { ym?: (id: number, action: string, goal: string) => void })
@@ -159,6 +164,7 @@ export const ContactForm: React.FC = () => {
       console.error(err);
       toast.error('Ошибка сети. Проверьте соединение или напишите нам: t.me/Dmitriy116');
     } finally {
+      inFlight.current = false;
       setSubmitting(false);
     }
   };
@@ -208,16 +214,20 @@ export const ContactForm: React.FC = () => {
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-300 mb-1">Телефон *</label>
+                    <label htmlFor="contact-application-phone" className="block text-sm font-medium text-gray-300 mb-1">Телефон *</label>
                     <input
                       type="tel"
+                      id="contact-application-phone"
                       value={phone}
-                      onChange={(e) => setPhone(formatPhone(e.target.value))}
+                      onChange={(e) => { setPhone(e.target.value); setPhoneInvalid(false); }}
+                      aria-invalid={phoneInvalid}
+                      aria-describedby={phoneInvalid ? 'contact-application-phone-error' : undefined}
                       inputMode="tel"
-                      required
+                      aria-required="true"
                       className="w-full px-3 py-2.5 bg-black border border-gray-700 rounded-md text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-kamp-primary focus:border-transparent"
                       placeholder="+7 (___) ___-__-__"
                     />
+                    {phoneInvalid && <ApplicationPhoneError id="contact-application-phone-error" />}
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-300 mb-1">Telegram или другой контакт</label>

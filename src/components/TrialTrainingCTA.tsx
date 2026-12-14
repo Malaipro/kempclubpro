@@ -1,28 +1,42 @@
-import React, { useState } from 'react';
+import { normalizeApplicationPhone } from '../../supabase/functions/_shared/applicationPhone';
+import { ApplicationPhoneError } from './contact/ApplicationPhoneError';
+import React, { useEffect, useState } from 'react';
 import { Sparkles, Loader2, CheckCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import type { PromoChoice } from '@/lib/promo';
 import { getStoredUtm } from '@/lib/utmCapture';
 import { createTrialSubmitter, reportTrialGoal } from '@/lib/trialSubmit';
 
 const submitTrial = createTrialSubmitter((url, init) => fetch(url, init));
 
-export const TrialTrainingCTA: React.FC = () => {
+export const TrialTrainingCTA: React.FC<{ promo?: PromoChoice; onSaved?: (promo?: PromoChoice, fresh?: boolean) => void }> = ({ promo, onSaved }) => {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  const [phoneInvalid, setPhoneInvalid] = useState(false);
   const [hp, setHp] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
+
+  useEffect(() => {
+    if (promo) setOpen(true);
+  }, [promo]);
+
+  useEffect(() => {
+    if (promo && open) document.querySelector<HTMLInputElement>('#trial form input')?.focus({ preventScroll: true });
+  }, [promo, open]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting) return;
     const n = name.trim();
-    const digits = phone.replace(/\D/g, '');
     if (n.length < 2) return toast.error('Введите имя');
-    if (digits.length < 10) return toast.error('Введите корректный телефон');
-    const normalized = '+' + (digits.length === 10 ? '7' + digits : digits.replace(/^8/, '7'));
+    const normalized = normalizeApplicationPhone(phone);
+    if (!normalized) {
+      setPhoneInvalid(true);
+      return;
+    }
 
     setSubmitting(true);
     const outcome = await submitTrial({
@@ -31,15 +45,21 @@ export const TrialTrainingCTA: React.FC = () => {
       phone: normalized,
       utm_data: getStoredUtm() || undefined,
       hp_field: hp,
+      promo: promo?.view_id ? { view_id: promo.view_id, cta: promo.cta } : undefined,
     });
     if (outcome === 'busy') return;
     setSubmitting(false);
     if (outcome === 'rate_limited') return toast.error('Слишком много попыток. Напишите нам: t.me/Dmitriy116');
+    if (outcome === 'invalid_phone') {
+      setPhoneInvalid(true);
+      return;
+    }
     if (outcome === 'network') return toast.error('Ошибка сети. Напишите нам: t.me/Dmitriy116');
-    if (outcome !== 'success') return toast.error('Заявка не сохранилась. Напишите нам: t.me/Dmitriy116');
+    if (outcome !== 'success' && outcome !== 'duplicate') return toast.error('Заявка не сохранилась. Напишите нам: t.me/Dmitriy116');
     setSuccess(true);
     setName(''); setPhone('');
     toast.success('Вы записаны! Свяжемся для подтверждения.');
+    onSaved?.(promo, outcome === 'success');
     reportTrialGoal(outcome, (window as unknown as { ym?: (id: number, a: string, g: string) => void }).ym);
   };
 
@@ -86,7 +106,14 @@ export const TrialTrainingCTA: React.FC = () => {
           ) : (
             <form onSubmit={handleSubmit} noValidate className="max-w-md mx-auto space-y-3 text-left">
               <input className={inputCls} placeholder="Имя" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
-              <input className={inputCls} placeholder="+7 (___) ___-__-__" type="tel" inputMode="tel" value={phone} maxLength={20} onChange={(e) => setPhone(e.target.value)} />
+              <div>
+                <input className={inputCls} aria-label="Телефон" placeholder="+7 (___) ___-__-__"
+                  type="tel" inputMode="tel" value={phone}
+                  onChange={(e) => { setPhone(e.target.value); setPhoneInvalid(false); }}
+                  aria-invalid={phoneInvalid} aria-required="true"
+                  aria-describedby={phoneInvalid ? 'trial-application-phone-error' : undefined} />
+                {phoneInvalid && <ApplicationPhoneError id="trial-application-phone-error" />}
+              </div>
               <div aria-hidden="true" style={{ position: 'absolute', left: '-10000px', width: 1, height: 1, overflow: 'hidden' }}>
                 <input tabIndex={-1} autoComplete="off" value={hp} onChange={(e) => setHp(e.target.value)} />
               </div>
