@@ -10,6 +10,11 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+dist-hero-semantic
+.prerender
+.prerender-semantic
+playwright-report
+test-results
 *.local
 
 # ENV — секреты не в репозитории

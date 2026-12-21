@@ -68,7 +68,6 @@ export const Header: React.FC = () => {
     { id: 'about', label: 'О клубе' },
     { id: 'journey', label: 'Твой путь' },
     { id: 'program', label: 'Программа' },
-    { id: 'results', label: 'Результаты' },
     { id: 'contact', label: 'Контакты' },
   ];
 

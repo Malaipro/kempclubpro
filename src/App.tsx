@@ -1,10 +1,9 @@
-
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 import { Auth } from "./pages/Auth";
@@ -36,43 +35,53 @@ const queryClient = new QueryClient();
 
 // На домене kemp-app.ru корень ведёт сразу в кабинет; на kempclub.pro — лендинг.
 const RootRoute = () => {
-  const host = window.location.hostname;
+  const host = typeof window === 'undefined' ? 'kempclub.pro' : window.location.hostname;
   if (host === 'kemp-app.ru' || host === 'www.kemp-app.ru') {
     return <Navigate to="/app" replace />;
   }
   return <Index />;
 };
 
-const App = () => (
+export const AppProviders = ({ children }: { children: ReactNode }) => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <Toaster />
       <Sonner position="top-right" />
-      <BrowserRouter>
-        <Suspense fallback={<div className="min-h-screen flex items-center justify-center">Загрузка...</div>}>
-          <Routes>
-            <Route path="/" element={<RootRoute />} />
-            <Route path="/auth" element={<Auth />} />
-            <Route path="/dashboard" element={<PasswordChangeGuard><Dashboard /></PasswordChangeGuard>} />
-            <Route path="/join" element={<Join />} />
-            <Route path="/admin/*" element={<PasswordChangeGuard><Routes><Route path="view-participant/:userId" element={<AdminViewParticipant />} /><Route path="*" element={<NotFound />} /></Routes></PasswordChangeGuard>} />
-            <Route path="/telegram" element={<TelegramApp />} />
-            <Route path="/app" element={<PasswordChangeGuard><WebApp /></PasswordChangeGuard>} />
-            {ResidentCheckinsPreview && <Route path="/app/preview/checkins" element={<ResidentCheckinsPreview />} />}
-            {ResidentGoalPreview && <Route path="/app/preview/goal" element={<ResidentGoalPreview />} />}
-            {BroadcastPushPreview && <Route path="/app/preview/broadcast-push" element={<BroadcastPushPreview />} />}
-            {ClubRecurringPreview && <Route path="/app/preview/club-recurring" element={<ClubRecurringPreview />} />}
-            <Route path="/change-password" element={<ChangePassword />} />
-            <Route path="/app/login" element={<AppLogin />} />
-            <Route path="/app/reset-password" element={<AppResetPassword />} />
-            <Route path="/.lovable/oauth/consent" element={<OAuthConsent />} />
-            {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </Suspense>
-      </BrowserRouter>
+      {children}
     </TooltipProvider>
   </QueryClientProvider>
+);
+
+export const AppRoutes = () => (
+  <Suspense fallback={<div className="min-h-screen flex items-center justify-center">Загрузка...</div>}>
+    <Routes>
+      <Route path="/" element={<RootRoute />} />
+      <Route path="/auth" element={<Auth />} />
+      <Route path="/dashboard" element={<PasswordChangeGuard><Dashboard /></PasswordChangeGuard>} />
+      <Route path="/join" element={<Join />} />
+      <Route path="/admin/*" element={<PasswordChangeGuard><Routes><Route path="view-participant/:userId" element={<AdminViewParticipant />} /><Route path="*" element={<NotFound />} /></Routes></PasswordChangeGuard>} />
+      <Route path="/telegram" element={<TelegramApp />} />
+      <Route path="/app" element={<PasswordChangeGuard><WebApp /></PasswordChangeGuard>} />
+      {ResidentCheckinsPreview && <Route path="/app/preview/checkins" element={<ResidentCheckinsPreview />} />}
+      {ResidentGoalPreview && <Route path="/app/preview/goal" element={<ResidentGoalPreview />} />}
+      {BroadcastPushPreview && <Route path="/app/preview/broadcast-push" element={<BroadcastPushPreview />} />}
+      {ClubRecurringPreview && <Route path="/app/preview/club-recurring" element={<ClubRecurringPreview />} />}
+      <Route path="/change-password" element={<ChangePassword />} />
+      <Route path="/app/login" element={<AppLogin />} />
+      <Route path="/app/reset-password" element={<AppResetPassword />} />
+      <Route path="/.lovable/oauth/consent" element={<OAuthConsent />} />
+      {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
+      <Route path="*" element={<NotFound />} />
+    </Routes>
+  </Suspense>
+);
+
+const App = () => (
+  <AppProviders>
+    <BrowserRouter>
+      <AppRoutes />
+    </BrowserRouter>
+  </AppProviders>
 );
 
 export default App;
