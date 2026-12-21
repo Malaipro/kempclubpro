@@ -28,10 +28,7 @@ const SectionFallback = () => <div className="min-h-[200px]" aria-hidden="true" 
 
 const Index = () => {
   const [promo, setPromo] = useState<PromoChoice>();
-  const [applicationSaved, setApplicationSaved] = useState(() => {
-    try { return sessionStorage.getItem('kemp-application-saved') === '1'; }
-    catch { return false; }
-  });
+  const [applicationSaved, setApplicationSaved] = useState(false);
 
   const openPromoForm = (choice: PromoChoice) => {
     setPromo(choice);
@@ -47,6 +44,12 @@ const Index = () => {
   };
 
   useEffect(() => {
+    // SSR и первый клиентский render совпадают; сохранённое состояние применяем после hydration.
+    React.startTransition(() => {
+      try { setApplicationSaved(sessionStorage.getItem('kemp-application-saved') === '1'); }
+      catch { /* storage may be unavailable */ }
+    });
+
     // Метаданные главной задаёт index.html; здесь только возвращаем заголовок после других страниц.
     document.title = HOME_TITLE;
 
