@@ -39,7 +39,7 @@ try {
   const { verifyPrerender } = await import('./verify-prerender.mjs');
   verifyPrerender({
     distDir,
-    expectedHero: process.env.VITE_HERO_VARIANT === 'semantic' ? 'semantic' : 'slogan',
+    expectedHero: process.env.VITE_HERO_VARIANT === 'slogan' ? 'slogan' : 'semantic',
   });
 
   console.log(`Prerendered public home: ${indexPath} (${appHtml.length} chars)`);

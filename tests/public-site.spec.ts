@@ -93,8 +93,8 @@ test('home prerender hydrates and public navigation works', async ({ page, reque
 
   await page.goto('/');
   await expect(page.locator('h1')).toHaveCount(1);
-  await expect(page.locator('h1')).toContainText('МЕНЯЕШЬ СЕБЯ');
-  await expect(page.locator('.kemp-home-hero__subtitle')).toHaveText('Мужской клуб КЭМП в Казани');
+  await expect(page.locator('h1')).toHaveText('Мужской клуб КЭМП в Казани');
+  await expect(page.locator('.kemp-home-hero__subtitle')).toHaveText('МЕНЯЕШЬ СЕБЯ. МЕНЯЕТСЯ УРОВЕНЬ ТВОЕЙ ЖИЗНИ');
   await expect(page.locator('#root[data-prerendered="home"]')).toHaveCount(1);
 
   for (let index = 1; index <= DIRECTIONS.length; index += 1) {
@@ -174,14 +174,14 @@ test('SPA routes remain usable and unknown URL retains the static_host soft-404 
   expect(unexpectedErrors(state, true)).toEqual([]);
 });
 
-test('semantic hero variant hydrates with one semantic H1', async ({ page }) => {
-  const semanticURL = process.env.KEMP_SEMANTIC_URL;
-  test.skip(!semanticURL, 'Semantic preview URL is not configured');
-  const state = await mockPage(page, semanticURL!);
-  await page.goto(semanticURL!);
+test('slogan hero variant remains available for comparison', async ({ page }) => {
+  const sloganURL = process.env.KEMP_SLOGAN_URL;
+  test.skip(!sloganURL, 'Slogan preview URL is not configured');
+  const state = await mockPage(page, sloganURL!);
+  await page.goto(sloganURL!);
   await expect(page.locator('h1')).toHaveCount(1);
-  await expect(page.locator('h1')).toHaveText('Мужской клуб КЭМП в Казани');
-  await expect(page.locator('.kemp-home-hero__subtitle')).toHaveText('МЕНЯЕШЬ СЕБЯ. МЕНЯЕТСЯ УРОВЕНЬ ТВОЕЙ ЖИЗНИ');
+  await expect(page.locator('h1')).toContainText('МЕНЯЕШЬ СЕБЯ');
+  await expect(page.locator('.kemp-home-hero__subtitle')).toHaveText('Мужской клуб КЭМП в Казани');
   expect(unexpectedErrors(state)).toEqual([]);
 });
 

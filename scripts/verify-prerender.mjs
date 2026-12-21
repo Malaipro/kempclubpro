@@ -22,7 +22,7 @@ const count = (value, expression) => (value.match(expression) || []).length;
 const text = (value) => value.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
 const escapeHtml = (value) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 
-export function verifyPrerender({ distDir = resolve('dist'), expectedHero = 'slogan' } = {}) {
+export function verifyPrerender({ distDir = resolve('dist'), expectedHero = 'semantic' } = {}) {
   const html = readFileSync(resolve(distDir, 'index.html'), 'utf8');
   const robots = readFileSync(resolve(distDir, 'robots.txt'), 'utf8');
   const sitemap = readFileSync(resolve(distDir, 'sitemap.xml'), 'utf8');
