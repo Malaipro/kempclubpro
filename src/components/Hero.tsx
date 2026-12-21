@@ -1,5 +1,6 @@
 import { useEffect, useRef, type MouseEvent } from 'react';
 import heroPhoto from '@/assets/gallery/kamp-12.jpg';
+import { HOME_CLUB_H1, HOME_HERO_VARIANT, HOME_LEAD, HOME_SLOGAN, HOME_SLOGAN_LINES, HOME_TAGLINE } from '@/lib/homeContent';
 import './Hero.css';
 
 export const Hero = () => {
@@ -51,15 +52,18 @@ export const Hero = () => {
         <div className="kemp-home-hero__copy">
           <p className="kemp-home-hero__eyebrow">КЭМП · Клуб Эффективного Мужского Прогресса</p>
           <h1 id="kemp-home-hero-title">
-            <span>МЕНЯЕШЬ СЕБЯ<b>.</b></span>{' '}
-            <span>МЕНЯЕТСЯ УРОВЕНЬ ТВОЕЙ ЖИЗНИ</span>
+            {HOME_HERO_VARIANT === 'semantic' ? HOME_CLUB_H1 : (
+              <>
+                <span>{HOME_SLOGAN_LINES[0]}<b>.</b></span>{' '}
+                <span>{HOME_SLOGAN_LINES[1]}</span>
+              </>
+            )}
           </h1>
           <p className="kemp-home-hero__subtitle">
-            Мужское окружение. Дисциплина. Характер. Физическое и ментальное развитие.
+            {HOME_HERO_VARIANT === 'semantic' ? HOME_SLOGAN : HOME_CLUB_H1}
           </p>
-          <p className="kemp-home-hero__lead">
-            60-дневный интенсив — начало пути в закрытый мужской клуб.
-          </p>
+          <p className="kemp-home-hero__lead">{HOME_TAGLINE}</p>
+          <p className="kemp-home-hero__lead">{HOME_LEAD}</p>
 
           <div className="kemp-home-hero__actions">
             <a href="#trial" onClick={event => followSection(event, 'trial')}>

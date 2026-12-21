@@ -203,6 +203,8 @@ export const Program: React.FC = () => {
                   <button
                     key={program.id}
                     type="button"
+                    aria-controls={`program-direction-${program.id}`}
+                    id={`program-tab-${program.id}`}
                     aria-pressed={active}
                     onClick={() => setActiveProgram(program)}
                     className={`flex w-40 shrink-0 items-start gap-2 rounded-lg border-l-4 px-3 py-2.5 text-left transition-colors duration-200 md:w-full md:items-center md:gap-3 ${
@@ -225,39 +227,51 @@ export const Program: React.FC = () => {
               })}
             </div>
 
-            <article className="min-w-0 overflow-hidden rounded-xl bg-white shadow-soft">
-              <div className="relative aspect-[16/9] max-h-80 w-full overflow-hidden bg-gray-200">
-                <ProgramImage
-                  key={activeProgram.id}
-                  src={activeProgram.image}
-                  webp={activeProgram.imageWebp}
-                  alt={activeProgram.title}
-                  className="h-full w-full object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent"></div>
-                <div className="absolute bottom-0 left-0 p-4 text-white md:p-6">
-                  <p aria-hidden="true" className="text-xs font-bold tabular-nums tracking-[0.2em] text-white/80">
-                    {directionNumber(activeProgram.id)} / {directionNumber(programs.length)}
-                  </p>
-                  <h4 className="mt-1 text-lg font-bold md:text-2xl">{activeProgram.title}</h4>
-                </div>
-              </div>
-              <div className="space-y-3 p-4 text-sm text-gray-700 md:p-6 md:text-base">
-                {activeProgram.description.map((paragraph) => (
-                  <p key={paragraph} className="text-gray-700">{paragraph}</p>
-                ))}
-                {activeProgram.sequence && (
-                  <p className="border-l-4 border-kamp-primary pl-3 text-sm font-semibold text-black">
-                    {activeProgram.sequence}
-                  </p>
-                )}
-                {activeProgram.note && (
-                  <p className="rounded-lg border-l-4 border-kamp-primary bg-gray-50 p-3 text-sm text-gray-700">
-                    <strong className="text-black">{activeProgram.note.title}</strong> {activeProgram.note.text}
-                  </p>
-                )}
-              </div>
-            </article>
+            <div className="min-w-0">
+              {programs.map((program) => {
+                const active = activeProgram.id === program.id;
+                return (
+                  <article
+                    key={program.id}
+                    id={`program-direction-${program.id}`}
+                    aria-labelledby={`program-tab-${program.id}`}
+                    hidden={!active}
+                    className="min-w-0 overflow-hidden rounded-xl bg-white shadow-soft"
+                  >
+                    <div className="relative aspect-[16/9] max-h-80 w-full overflow-hidden bg-gray-200">
+                      <ProgramImage
+                        src={program.image}
+                        webp={program.imageWebp}
+                        alt={program.title}
+                        className="h-full w-full object-cover"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent"></div>
+                      <div className="absolute bottom-0 left-0 p-4 text-white md:p-6">
+                        <p aria-hidden="true" className="text-xs font-bold tabular-nums tracking-[0.2em] text-white/80">
+                          {directionNumber(program.id)} / {directionNumber(programs.length)}
+                        </p>
+                        <h4 className="mt-1 text-lg font-bold md:text-2xl">{program.title}</h4>
+                      </div>
+                    </div>
+                    <div className="space-y-3 p-4 text-sm text-gray-700 md:p-6 md:text-base">
+                      {program.description.map((paragraph) => (
+                        <p key={paragraph} className="text-gray-700">{paragraph}</p>
+                      ))}
+                      {program.sequence && (
+                        <p className="border-l-4 border-kamp-primary pl-3 text-sm font-semibold text-black">
+                          {program.sequence}
+                        </p>
+                      )}
+                      {program.note && (
+                        <p className="rounded-lg border-l-4 border-kamp-primary bg-gray-50 p-3 text-sm text-gray-700">
+                          <strong className="text-black">{program.note.title}</strong> {program.note.text}
+                        </p>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
           </div>
         </div>
       </div>

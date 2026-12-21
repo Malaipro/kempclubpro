@@ -5,10 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && vite build --ssr src/entry-server.tsx --outDir .prerender && node scripts/prerender.mjs",
+    "build:hero-semantic": "VITE_HERO_VARIANT=semantic vite build --outDir dist-hero-semantic && VITE_HERO_VARIANT=semantic vite build --ssr src/entry-server.tsx --outDir .prerender-semantic && VITE_HERO_VARIANT=semantic KEMP_DIST_DIR=dist-hero-semantic KEMP_PRERENDER_DIR=.prerender-semantic node scripts/prerender.mjs",
     "build:dev": "vite build --mode development",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.0",
@@ -70,6 +72,7 @@
     "@eslint/js": "^9.9.0",
     "@lovable.dev/vite-plugin-dev-server-bridge": "^1.0.2",
     "@lovable.dev/vite-plugin-hmr-gate": "^1.8.3",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/typography": "^0.5.15",
     "@types/node": "^22.5.5",
     "@types/react": "^18.3.3",

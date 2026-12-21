@@ -8,6 +8,9 @@ const read = (p: string) => readFileSync(resolve(import.meta.dirname, '../..', p
 const html = read('index.html');
 const robots = read('public/robots.txt');
 const sitemap = read('public/sitemap.xml');
+const llms = read('public/llms.txt');
+const header = read('src/components/Header.tsx');
+const footer = read('src/components/Footer.tsx');
 const count = (s: string, re: RegExp) => (s.match(re) || []).length;
 
 it('index.html has one title, description, canonical and indexable robots', () => {
@@ -32,10 +35,17 @@ it('structured data is one valid graph with the Kazan address', () => {
   const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
   assert.equal(blocks.length, 1);
   const graph = JSON.parse(blocks[0][1])['@graph'];
-  assert.deepEqual(graph.map((n: { '@type': string }) => n['@type']), ['SportsClub', 'WebSite']);
+  assert.equal(graph.length, 3);
+  assert.deepEqual(graph[0]['@type'], ['Organization', 'SportsClub']);
+  assert.equal(graph[1]['@type'], 'WebSite');
+  assert.equal(graph[2]['@type'], 'Service');
+  assert.equal(graph[0]['@id'], 'https://kempclub.pro/#club');
   assert.equal(graph[0].address.addressLocality, 'Казань');
   assert.equal(graph[0].telephone, '+79673785151');
   assert.equal(graph[1].publisher['@id'], graph[0]['@id']);
+  assert.equal(graph[2].provider['@id'], graph[0]['@id']);
+  assert.equal(graph[2].areaServed.name, 'Казань');
+  assert.equal(graph[2].offers, undefined);
 });
 
 it('robots.txt closes private sections, keeps Clean-param and never closes the site', () => {
@@ -48,7 +58,38 @@ it('robots.txt closes private sections, keeps Clean-param and never closes the s
   assert.ok(robots.includes('Sitemap: https://kempclub.pro/sitemap.xml'));
 });
 
-it('sitemap lists only indexable pages', () => {
+it('sitemap lists only indexable pages and a valid lastmod', () => {
   const locs = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
   assert.deepEqual(locs, ['https://kempclub.pro/']);
+  assert.equal(count(sitemap, /<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/g), 1);
+  const lastmod = sitemap.match(/<lastmod>(\d{4}-\d{2}-\d{2})<\/lastmod>/)?.[1];
+  assert.ok(lastmod && !Number.isNaN(Date.parse(`${lastmod}T00:00:00Z`)));
+  assert.ok(lastmod <= new Date().toISOString().slice(0, 10));
+});
+
+it('llms.txt links only to the public home and existing sections', () => {
+  const links = [...llms.matchAll(/\[[^\]]+\]\((https:\/\/kempclub\.pro\/[^)]*)\)/g)].map((m) => m[1]);
+  assert.deepEqual(links, [
+    'https://kempclub.pro/',
+    'https://kempclub.pro/#about',
+    'https://kempclub.pro/#program',
+    'https://kempclub.pro/#club',
+    'https://kempclub.pro/#trial',
+    'https://kempclub.pro/#contact-form',
+  ]);
+  assert.ok(llms.includes('Публичные результаты и персональные данные участников на сайте не публикуются.'));
+});
+
+it('public navigation and machine-readable files do not revive removed or private pages', () => {
+  for (const source of [html, header, footer, sitemap, llms]) {
+    assert.ok(!source.includes('#results'));
+    assert.ok(!source.includes('/club-residents'));
+  }
+  for (const source of [sitemap, llms]) {
+    assert.ok(!source.includes('/join'));
+    assert.ok(!source.includes('/app'));
+    assert.ok(!source.includes('/dashboard'));
+    assert.ok(!source.includes('/auth'));
+    assert.ok(!source.includes('/telegram'));
+  }
 });
